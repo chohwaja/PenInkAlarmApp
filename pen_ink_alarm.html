@@ -58,6 +58,7 @@ button,select,input{font:inherit;color:inherit}
 #st small{font-size:13px;opacity:.9;text-align:right}
 #st.run{background:var(--ok)}#st.alarm{background:var(--bad)}#st.warn{background:var(--warn)}
 #st.alarm.blink{background:#8f1b1b}
+#verTag{flex:none;font-size:12px;font-weight:600;line-height:1;padding:4px 7px;border:1px solid rgba(255,255,255,.7);border-radius:999px;white-space:nowrap}
 </style>
 <style>
 #toChrome{display:none;background:#fff4d6;color:#4a3500;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;font-size:15px;line-height:1.4;gap:10px;align-items:center}
@@ -66,28 +67,29 @@ button,select,input{font:inherit;color:inherit}
 #toChrome a{flex:none;background:#2858c8;color:#fff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:10px;min-height:44px;display:grid;place-items:center}
 </style>
 <div id="toChrome" role="alert"><p><b>크롬에서 열어 주세요.</b><br>지금 브라우저에서는 카메라·알람이 제대로 작동하지 않을 수 있습니다.</p><a id="toChromeBtn" href="#">크롬으로 열기</a></div>
-<header id="st"><b id="stText">■ 정지됨</b><small id="stSub">[시작]을 누르세요</small></header>
+<header id="st"><b id="stText">■ 정지됨</b><small id="stSub">[시작]을 누르세요</small><span id="verTag" title="프로그램 버전"></span></header>
 
 <style>
-main{max-width:720px;margin:0 auto;padding:12px 12px 24px}
+main{max-width:720px;margin:0 auto;padding:8px 12px 24px}
 #cam{position:relative;background:#111;border-radius:12px;overflow:hidden;aspect-ratio:16/9;border:4px solid #111;touch-action:none}
 #cam.alarm{border-color:var(--bad)}
 #vid,#ov{position:absolute;inset:0;width:100%;height:100%}
 #vid{object-fit:fill}
 #ph{position:absolute;inset:0;display:grid;place-items:center;color:#aab;font-size:15px;text-align:center;padding:20px}
 #ph[hidden]{display:none}
-#hint{margin:6px 2px 0;font-size:14px;color:var(--mut);min-height:21px}
+#hint{margin:6px 2px 0;font-size:14px;color:var(--mut)}
+#hint:empty{display:none}
 #hint.on{color:var(--acc);font-weight:600}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .btn{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
 .btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.btn.big{flex:1 1 100%;font-size:18px;font-weight:700;background:var(--acc);color:#fff;border:0;min-height:54px}
+.btn.big{flex:1 1 100%;font-size:18px;font-weight:700;background:var(--acc);color:#fff;border:0;min-height:48px}
 .btn.big.stop{background:#374151}
 .btn.sm{flex:1 1 calc(50% - 4px)}
 .btn[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 </style>
 <style>
-#unlock{display:none;width:100%;min-height:52px;margin:0 0 10px;border:0;border-radius:12px;background:#ffd23f;color:#3a2a00;font-size:16px;font-weight:700;cursor:pointer;padding:10px 14px}
+#unlock{display:none;width:100%;min-height:44px;margin:0 0 8px;border:0;border-radius:12px;background:#ffd23f;color:#3a2a00;font-size:16px;font-weight:700;cursor:pointer;padding:10px 14px}
 #unlock.on{display:block}
 </style>
 <main>
@@ -101,38 +103,40 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 24px}
   <p id="hint"></p>
   <div class="row">
     <button class="btn big" id="bStart">▶ 시작</button>
-    <button class="btn sm" id="bRoi">종이 영역 선택</button>
-    <button class="btn sm" id="bFull">전체 화면 사용</button>
-    <button class="btn sm" id="bReset">잉크 기준 초기화</button>
-    <button class="btn sm" id="bMask" aria-pressed="false">잉크 인식 보기</button>
   </div>
 </section>
 
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+#stat{margin-top:8px;padding:10px 12px}
 .card h2{font-size:17px;margin:0 0 10px}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}
 .stats div{display:flex;flex-direction:column}
 .stats span{font-size:13px;color:var(--mut)}
-.stats strong{font-size:18px;font-variant-numeric:tabular-nums}
-#bar{height:10px;border-radius:6px;background:var(--line);margin-top:12px;overflow:hidden}
+.stats strong{font-size:17px;font-variant-numeric:tabular-nums}
+#bar{height:8px;border-radius:6px;background:var(--line);margin-top:8px;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:var(--acc)}
-#res{margin-top:10px;font-weight:600}
+#res{margin-top:6px;font-weight:600;line-height:1.35}
 #res.bad{color:var(--bad)}
 </style>
-<section class="card">
-  <h2>실행 상태</h2>
+<section class="card" id="stat">
   <div class="stats">
-    <div><span>실행 시간</span><strong id="sUp">-</strong></div>
-    <div><span>카메라 FPS · 프레임</span><strong id="sFps">-</strong></div>
     <div><span>다음 점검까지</span><strong id="sNext">-</strong></div>
-    <div><span>이번 주기 펜 움직임</span><strong id="sPen">-</strong></div>
+    <div><span>펜촉 움직임</span><strong id="sPen">-</strong></div>
+    <div><span>실행 시간</span><strong id="sUp">-</strong></div>
     <div><span>점검 횟수</span><strong id="sChk">0</strong></div>
     <div><span>알람 횟수</span><strong id="sAlm">0</strong></div>
   </div>
   <div id="bar"><i></i></div>
   <div id="res">마지막 점검 결과: -</div>
 </section>
+
+<div class="row">
+  <button class="btn sm" id="bRoi">종이 영역 선택</button>
+  <button class="btn sm" id="bFull">전체 화면 사용</button>
+  <button class="btn sm" id="bReset">잉크 기준 초기화</button>
+  <button class="btn sm" id="bMask" aria-pressed="false">잉크 인식 보기</button>
+</div>
 
 <style>
 .f{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
@@ -160,6 +164,8 @@ input[type=range]{width:min(190px,45vw);height:44px;accent-color:var(--acc)}
   <div class="f"><label for="iContrast">잉크 인식 민감도<small>낮출수록 흐린 펜도 인식</small></label>
     <div class="vol"><input id="iContrast" type="range" min="4" max="30" step="1"><output id="oContrast"></output></div></div>
   <div class="f"><label for="iAuto">열면 자동으로 시작<small>페이지를 열자마자 카메라 허용 창이 뜨고 감시 시작</small></label><input id="iAuto" class="sw" type="checkbox"></div>
+  <div class="f"><label for="iTip">펜촉 방향<small>노란 원이 펜촉을 못 따라가면 직접 지정</small></label>
+    <select id="iTip"><option value="auto">자동 (손 반대쪽)</option><option value="up">화면 위쪽</option><option value="down">화면 아래쪽</option><option value="left">화면 왼쪽</option><option value="right">화면 오른쪽</option></select></div>
   <div class="f"><label for="iCam">카메라</label>
     <select id="iCam"><option value="environment">후면 카메라</option><option value="user">전면 카메라</option></select></div>
 </section>
@@ -197,7 +203,8 @@ input[type=range]{width:min(190px,45vw);height:44px;accent-color:var(--acc)}
   <ul class="tips">
     <li>휴대폰을 거치대로 종이 위 30~40cm에 고정하고 후면 카메라로 비추세요.</li>
     <li>[종이 영역 선택]을 누르고 화면에서 종이 부분을 손가락으로 드래그하세요.</li>
-    <li>[잉크 인식 보기]를 켜면 인식된 잉크가 빨간색으로 표시됩니다. 값 조절에 쓰세요.</li>
+    <li>노란 원이 인식한 펜촉입니다. 펜촉이 지나간 길(노란색) 위에 새로 생긴 가는 선만 잉크로 셉니다.</li>
+    <li>[잉크 인식 보기]를 켜면 잉크로 인식된 선이 빨간색, 펜촉이 지나간 길이 노란색으로 표시됩니다.</li>
     <li>화면이 꺼지거나 다른 앱으로 가면 감시가 멈춥니다. 충전기를 연결해 두세요.</li>
     <li>이미 쓴 선을 덧그리면 새 잉크가 없는 것으로 판단될 수 있습니다.</li>
   </ul>
@@ -207,14 +214,14 @@ input[type=range]{width:min(190px,45vw);height:44px;accent-color:var(--acc)}
 <script>
 {
 const $ = id => document.getElementById(id);
-const VERSION = '1.6 (12/15)';
+const VERSION = 'v26.1215.1';   // 버전: v년.월일.순번 (예: v26.1215.1)
 if (window.__notChrome && window.__chromeIntent) {
   $('toChrome').classList.add('on');
   $('toChromeBtn').href = window.__chromeIntent;
 }
 const KEY = 'penInkAlarm.v1';
 const DEF = {interval:10, minWrite:2, minInk:8, contrast:12, cam:'environment', soundOn:true,
-  sound:'beep3', volume:80, repeat:2, vib:true, wake:true, autoStart:true, motionThr:18, settle:0.6, roi:null};
+  sound:'beep3', volume:80, repeat:2, vib:true, wake:true, autoStart:true, tipDir:'auto', motionThr:18, settle:0.6, roi:null};
 let S = {...DEF};
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -325,7 +332,7 @@ const vid = $('vid'), ov = $('ov'), octx = ov.getContext('2d');
 const pc = document.createElement('canvas'), pctx = pc.getContext('2d', {willReadFrequently: true});
 const MAXP = 320;                    // 처리 해상도(긴 변)
 let P = {};
-const resetProc = () => { P = {prev: null, stable: null, still: null, ref: null, ink: null, write: 0, w: 0, h: 0}; };
+const resetProc = () => { P = {prev: null, stable: null, still: null, ref: null, write: 0, w: 0, h: 0, path: null, pathPrev: null, tip: null, tipT: 0, curTip: null}; };
 resetProc();
 
 function blur3(src, w, h) {
@@ -343,6 +350,48 @@ function dilate(src, w, h, rad) {
   for (let x = 0; x < w; x++) { let last = -1e9;
     for (let y = 0; y < h + rad; y++) { if (y < h && t[y * w + x]) last = y; const ty = y - rad; if (ty >= 0 && y - last <= 2 * rad) o[ty * w + x] = 1; } }
   return o;
+}
+function erode(src, w, h, rad) {
+  const inv = new Uint8Array(w * h); for (let i = 0; i < inv.length; i++) inv[i] = src[i] ? 0 : 1;
+  const d = dilate(inv, w, h, rad), o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = d[i] ? 0 : 1;
+  return o;
+}
+/* 가는 선(잉크)만 남기고 굵은 덩어리(펜 몸통·손가락 그림자)는 제거 */
+function thinInk(ink, w, h) {
+  const k = Math.max(2, Math.round(Math.max(w, h) / 110));
+  const thick = dilate(erode(ink, w, h, k), w, h, k), o = new Uint8Array(w * h);
+  for (let i = 0; i < o.length; i++) o[i] = ink[i] && !thick[i] ? 1 : 0;
+  return o;
+}
+/* 펜촉 위치 찾기: 움직인 픽셀 중 피부색이 아닌 것(펜) → 손 반대쪽 끝 */
+function findTip(mv, sk, skin, w, h) {
+  const xs = [], ys = [], N = w * h;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x; if (!mv[i] || sk[i]) continue;
+    if (mv[i - 1] + mv[i + 1] + mv[i - w] + mv[i + w] >= 2) { xs.push(x); ys.push(y); }
+  }
+  const n = xs.length; if (n < 6 || n > N * .25) return null;
+  const pick0 = f => { let best = -Infinity, bi = 0; for (let k = 0; k < n; k++) { const v = f(xs[k], ys[k]); if (v > best) { best = v; bi = k; } } return {x: xs[bi], y: ys[bi]}; };
+  const pick = f => { const t = pick0(f), tl = pick0((x, y) => (x - t.x) ** 2 + (y - t.y) ** 2); t.tx = tl.x; t.ty = tl.y; return t; };
+  const DIRS = {up: (x, y) => -y, down: (x, y) => y, left: (x, y) => -x, right: (x, y) => x};
+  if (DIRS[S.tipDir]) return pick(DIRS[S.tipDir]);
+  let hx = 0, hy = 0, hn = 0;                              // 자동: 손(피부색) 반대쪽 끝
+  for (let i = 0; i < N; i++) if (skin[i]) { hx += i % w; hy += (i / w) | 0; hn++; }
+  if (hn >= Math.max(20, N * .003)) { hx /= hn; hy /= hn; return pick((x, y) => (x - hx) ** 2 + (y - hy) ** 2); }
+  const e = [0, 0, 0, 0];                                   // 손이 안 보이면: 화면 가장자리에 닿은 쪽의 반대 끝
+  for (let k = 0; k < n; k++) { if (ys[k] < 3) e[0]++; if (ys[k] > h - 4) e[1]++; if (xs[k] < 3) e[2]++; if (xs[k] > w - 4) e[3]++; }
+  const m = Math.max(...e);
+  if (m > 0) return pick([DIRS.down, DIRS.up, DIRS.right, DIRS.left][e.indexOf(m)]);
+  return pick(DIRS.up);
+}
+function stampLine(m, w, h, a, b, R) {
+  const L = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(L / Math.max(1, R / 2)));
+  for (let s = 0; s <= n; s++) {
+    const cx = Math.round(a.x + (b.x - a.x) * s / n), cy = Math.round(a.y + (b.y - a.y) * s / n);
+    for (let y = Math.max(0, cy - R); y <= Math.min(h - 1, cy + R); y++)
+      for (let x = Math.max(0, cx - R); x <= Math.min(w - 1, cx + R); x++)
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= R * R) m[y * w + x] = 1;
+  }
 }
 function inkMask(img, w, h) {
   const W = w + 1, I = new Float64Array(W * (h + 1));
@@ -387,8 +436,21 @@ function processFrame(dt) {
   const mvd = dilate(mv, w, h, 2);
   let cnt = 0; for (let i = 0; i < N; i++) cnt += mvd[i];
   const ratio = cnt / N;
-  if (ratio >= .002 && ratio <= .5) P.write += dt;     // 너무 크면 흔들림/조명 변화로 보고 제외
   const sk = dilate(skin, w, h, 3), st = P.still, stab = P.stable, settle = S.settle;
+  // 펜촉이 조금씩 움직일 때만 '쓰는 중'으로 보고, 펜촉이 지나간 길을 기록
+  // 펜 후보: 방금 움직였고, 지금 그 자리에 실제로 물체가 있는(종이 배경과 다른) 픽셀
+  const pm = new Uint8Array(N); for (let i = 0; i < N; i++) pm[i] = mv[i] && Math.abs(gb[i] - stab[i]) > thr ? 1 : 0;
+  const tip = findTip(pm, sk, skin, w, h), now = performance.now() / 1000;
+  const R = Math.max(3, Math.round(Math.max(w, h) / 50));
+  if (!P.path) P.path = new Uint8Array(N);
+  if (tip && ratio >= .002 && ratio <= .5) {               // 너무 크면 흔들림/조명 변화로 보고 제외
+    if (P.tip && now - P.tipT < .5) {
+      const dd = Math.hypot(tip.x - P.tip.x, tip.y - P.tip.y);
+      if (dd >= .3 && dd <= Math.max(w, h) * .2) { P.write += dt; stampLine(P.path, w, h, P.tip, tip, R); }
+    }
+    P.tip = tip; P.tipT = now;
+  }
+  P.curTip = tip && now - P.tipT < .5 ? tip : null;
   for (let i = 0; i < N; i++) {
     if (mvd[i] || sk[i]) st[i] = 0;
     else { st[i] += dt; if (st[i] >= settle) stab[i] = gb[i]; }
@@ -398,15 +460,21 @@ function processFrame(dt) {
 }
 function checkInk() {
   if (!P.stable) return {alarm: false, n: 0, wrote: 0};
-  const ink = inkMask(P.stable, P.w, P.h), refD = dilate(P.ref, P.w, P.h, 1);
-  let n = 0; for (let i = 0; i < ink.length; i++) if (ink[i] && !refD[i]) n++;
+  const w = P.w, h = P.h, N = w * h;
+  const ink = inkMask(P.stable, w, h), thin = thinInk(ink, w, h), refD = dilate(P.ref, w, h, 1);
+  const path = dilate(P.path || new Uint8Array(N), w, h, 2), prev = P.pathPrev ? dilate(P.pathPrev, w, h, 2) : null;
+  // 지금 펜이 놓여 있는 자리(펜촉 → 펜 반대쪽 끝)는 제외: 펜 몸통을 잉크로 착각하지 않게
+  const body = new Uint8Array(N);
+  if (P.tip && P.tip.tx !== undefined) stampLine(body, w, h, P.tip, {x: P.tip.tx, y: P.tip.ty}, Math.max(4, Math.round(Math.max(w, h) / 35)));
+  // 새 잉크 = 펜촉이 지나간 길 위에 새로 생긴 가는 선
+  let n = 0; for (let i = 0; i < N; i++) if (thin[i] && !refD[i] && !body[i] && (path[i] || (prev && prev[i]))) n++;
   const wrote = P.write, alarm = wrote >= S.minWrite && n < S.minInk;
-  P.ref = ink; P.write = 0;
+  P.ref = ink; P.write = 0; P.pathPrev = P.path; P.path = new Uint8Array(N);
   return {alarm, n, wrote};
 }
 
 /* ---------------- 실행 제어 ---------------- */
-let gen = 0, running = false, stream = null, startT = 0, nextCheck = 0, lastT = 0, lastFrameT = 0;
+let starting = false, gen = 0, running = false, stream = null, startT = 0, nextCheck = 0, lastT = 0, lastFrameT = 0;
 let frames = 0, fps = 0, fpsT = 0, fpsN = 0, checks = 0, alarms = 0, alarmOn = false, motion = 0, lastResult = '-';
 
 async function start() {
@@ -414,18 +482,18 @@ async function start() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     log('이 브라우저에서는 카메라를 쓸 수 없습니다. https 주소에서 크롬으로 열어 주세요.', 'error'); return;
   }
-  setStatus('warn', '… 카메라 연결 중', '허용 창을 확인하세요');
+  starting = true; setStatus('warn', '… 카메라 연결 중', '허용 창을 확인하세요');
   const slow = setTimeout(() => { if (!stream) hint('카메라 허용 창이 안 보이면 [▶ 시작]을 한 번 눌러 주세요.', true); }, 4000);
   try {
     stream = await navigator.mediaDevices.getUserMedia({audio: false,
       video: {facingMode: {ideal: S.cam}, width: {ideal: 1280}, height: {ideal: 720}}});
   } catch (e) {
-    clearTimeout(slow); setStatus('', '■ 정지됨', '카메라 권한 필요');
+    starting = false; clearTimeout(slow); setStatus('', '■ 정지됨', '카메라 권한 필요');
     log(e.name === 'NotAllowedError' ? '카메라 권한이 거부되었습니다. 주소창 왼쪽 아이콘 → 권한에서 카메라를 허용하세요.'
       : `카메라를 열 수 없습니다 (${e.name})`, 'error');
     return;
   }
-  clearTimeout(slow); hint('');
+  starting = false; clearTimeout(slow); hint('');
   vid.srcObject = stream;
   try { await vid.play(); } catch (e) {}
   $('ph').hidden = true;
@@ -482,13 +550,21 @@ function drawOverlay() {
   if (!vid.videoWidth) return;
   const sx = W / vid.videoWidth, sy = H / vid.videoHeight, r = roiPx();
   if (showMask && P.stable) {
-    const ink = inkMask(P.stable, P.w, P.h);
+    const ink = thinInk(inkMask(P.stable, P.w, P.h), P.w, P.h), pth = P.path;
     maskCanvas.width = P.w; maskCanvas.height = P.h;
     const mc = maskCanvas.getContext('2d'), im = mc.createImageData(P.w, P.h);
-    for (let i = 0; i < ink.length; i++) if (ink[i]) { im.data[i * 4] = 255; im.data[i * 4 + 1] = 30; im.data[i * 4 + 2] = 30; im.data[i * 4 + 3] = 230; }
+    for (let i = 0; i < ink.length; i++) {
+      if (ink[i]) { im.data[i * 4] = 255; im.data[i * 4 + 1] = 30; im.data[i * 4 + 2] = 30; im.data[i * 4 + 3] = 230; }
+      else if (pth && pth[i]) { im.data[i * 4] = 255; im.data[i * 4 + 1] = 210; im.data[i * 4 + 2] = 0; im.data[i * 4 + 3] = 90; }
+    }
     mc.putImageData(im, 0, 0);
     octx.imageSmoothingEnabled = false;
     octx.drawImage(maskCanvas, r.x * sx, r.y * sy, r.w * sx, r.h * sy);
+  }
+  if (P.curTip && running) {                          // 인식한 펜촉 위치
+    const k = r.w / P.w, tx = (r.x + (P.curTip.x + .5) * k) * sx, ty = (r.y + (P.curTip.y + .5) * k) * sy;
+    octx.beginPath(); octx.arc(tx, ty, 9, 0, 7); octx.lineWidth = 3; octx.strokeStyle = '#ffd000'; octx.stroke();
+    octx.beginPath(); octx.arc(tx, ty, 2.5, 0, 7); octx.fillStyle = '#ffd000'; octx.fill();
   }
   octx.strokeStyle = '#2f9bff'; octx.lineWidth = 3; octx.strokeRect(r.x * sx + 1.5, r.y * sy + 1.5, r.w * sx - 3, r.h * sy - 3);
   if (drag) { octx.setLineDash([6, 4]); octx.strokeStyle = '#ffd000';
@@ -499,8 +575,8 @@ const fmtUp = s => [s / 3600 | 0, (s % 3600) / 60 | 0, s % 60 | 0].map(n => Stri
 function tick() {
   const now = performance.now() / 1000, blink = Math.floor(now * 3) % 2 === 0;
   if (!running) {
-    if (!$('st').className.includes('warn')) setStatus('', '■ 정지됨', '[시작]을 누르세요');
-    ['sUp', 'sFps', 'sNext', 'sPen'].forEach(id => $(id).textContent = '-');
+    if (!starting) setStatus('', '■ 정지됨', '[시작]을 누르세요');
+    ['sUp', 'sNext', 'sPen'].forEach(id => $(id).textContent = '-');
     $('bar').firstElementChild.style.width = '0';
   } else {
     const stale = lastFrameT && now - lastFrameT > 2;
@@ -509,7 +585,6 @@ function tick() {
     else if (alarmOn) setStatus('alarm' + (blink ? '' : ' blink'), '! 잉크 없음 — 알람', `알람 ${alarms}회`);
     else setStatus('run', `${frames % 10 < 5 ? '●' : '○'} 실행 중 (감시 중)`, `다음 점검 ${Math.max(0, nextCheck - now).toFixed(0)}초`);
     $('sUp').textContent = fmtUp(now - startT);
-    $('sFps').textContent = `${fps.toFixed(1)} · ${frames.toLocaleString()}`;
     const remain = Math.max(0, nextCheck - now);
     $('sNext').textContent = `${remain.toFixed(1)}초 / ${S.interval}초`;
     $('sPen').textContent = `${P.write.toFixed(1)}초`;
@@ -577,6 +652,8 @@ $('iSound').addEventListener('change', async e => {
   if (S.sound === 'custom') await decodeCustom();
   playingUntil = 0; playAlarm(1);
 });
+$('iTip').value = S.tipDir;
+$('iTip').addEventListener('change', e => { S.tipDir = e.target.value; save(); });
 $('iCam').value = S.cam;
 $('iCam').addEventListener('change', e => { S.cam = e.target.value; save(); if (running) { stop('카메라 변경'); start(); } });
 
@@ -606,8 +683,9 @@ setInterval(() => $('unlock').classList.toggle('on', !audioOk() && (S.soundOn ||
 const UA = navigator.userAgent;
 const browserName = /PenInkAlarmApp/.test(UA) ? '설치한 앱' : /KAKAOTALK/i.test(UA) ? '카카오톡 앱 안의 브라우저' : /SamsungBrowser/i.test(UA) ? '삼성 인터넷'
   : /NAVER/i.test(UA) ? '네이버 앱 안의 브라우저' : /; wv\)/.test(UA) ? '앱 안의 브라우저' : /Chrome\//.test(UA) ? '크롬' : '기타 브라우저';
-$('ver').textContent = `웹앱 버전 ${VERSION} · ${browserName}`;
-log(`웹앱 버전 ${VERSION} · ${browserName}에서 열림`);
+$('ver').textContent = `버전 ${VERSION} · ${browserName}`;
+$('verTag').textContent = VERSION;
+log(`버전 ${VERSION} · ${browserName}에서 열림`);
 
 /* 열자마자 자동 시작 */
 if (APP) unlockAudio();                            // 앱에서는 터치 없이 소리 사용 가능
