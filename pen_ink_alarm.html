@@ -100,7 +100,9 @@ main{max-width:720px;margin:0 auto;padding:8px 12px 24px}
     <canvas id="ov"></canvas>
     <div id="ph">휴대폰을 거치대로 종이 위에 고정하고<br>[시작]을 누르세요</div>
   </div>
+  <div id="regBar" hidden><p id="regMsg"></p><div class="row"><button class="btn" id="bShot">찍기</button><button class="btn" id="bRegCancel">취소</button></div></div>
   <p id="hint"></p>
+  <div id="penBar"><span id="penIco" class="pico"></span><div class="pinfo"><b id="penName">펜을 선택하세요</b><small id="penState"></small></div><button class="btn" id="bPen">펜 선택</button></div>
   <div class="row">
     <button class="btn big" id="bStart">▶ 시작</button>
   </div>
@@ -119,6 +121,49 @@ main{max-width:720px;margin:0 auto;padding:8px 12px 24px}
 #res{margin-top:6px;font-weight:600;line-height:1.35}
 #res.bad{color:var(--bad)}
 </style>
+<style>
+#penBar{display:flex;align-items:center;gap:10px;margin-top:8px;padding:6px 8px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.pico{flex:none;width:40px;height:40px;border-radius:8px;background:var(--bg);display:grid;place-items:center;overflow:hidden}
+.pico img,.pico svg{width:100%;height:100%;object-fit:cover}
+.pinfo{flex:1;display:flex;flex-direction:column;line-height:1.3}
+.pinfo small{font-size:13px;color:var(--mut)}
+.pinfo small.on{color:var(--ok);font-weight:600}.pinfo small.off{color:var(--warn);font-weight:600}
+#regBar{margin-top:8px;padding:10px;border-radius:12px;background:#e8efff;color:#14213d}
+#regBar p{margin:0;font-weight:600}
+#regBar .btn{flex:1}#bShot{background:var(--acc);color:#fff;border:0;font-weight:700}
+#sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+.sbox{width:100%;max-width:720px;max-height:88vh;overflow:auto;background:var(--card);border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.shead{display:flex;align-items:center;gap:8px}.shead h2{flex:1;margin:0;font-size:20px}
+.shead button{width:44px;height:44px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--ink)}
+.ssub{margin:4px 0 12px;color:var(--mut);font-size:14px}
+#penGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.popt{position:relative;display:flex;gap:10px;align-items:center;text-align:left;min-height:64px;padding:8px;border-radius:12px;border:2px solid var(--line);background:var(--bg);cursor:pointer;color:var(--ink)}
+.popt[aria-pressed=true]{border-color:var(--acc);background:light-dark(#e8efff,#1b2a4d)}
+.popt b{display:block;font-size:15px;line-height:1.25}.popt small{color:var(--mut);font-size:12px}
+.popt.add{border-style:dashed;justify-content:center;font-weight:700;color:var(--acc)}
+.pdel{position:absolute;top:2px;right:2px;width:32px;height:32px;border:0;border-radius:8px;background:none;color:var(--mut);font-size:18px;cursor:pointer}
+#regBox{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+#regBox[hidden]{display:none}
+#regBox .rrow{display:flex;gap:12px;align-items:center}
+#regThumb{width:84px;height:84px;border-radius:10px;object-fit:cover;background:var(--bg);flex:none}
+#regBox label{display:block;font-size:14px;color:var(--mut);margin-top:8px}
+#regBox input,#regBox select{width:100%;max-width:none;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+#swatch{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;border:1px solid var(--line)}
+</style>
+<div id="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="shead"><h2 id="shTitle">어떤 펜을 쓰나요?</h2><button id="shClose" aria-label="닫기">✕</button></div>
+  <p class="ssub">고른 펜에 맞춰 잉크를 확인합니다. 카메라로 내 펜을 등록하면 <b>그 펜만</b> 펜으로 인식합니다.</p>
+  <div id="penGrid"></div>
+  <div id="regBox" hidden>
+    <div class="rrow"><img id="regThumb" alt="등록할 펜 사진"><div style="flex:1">
+      <b>내 펜 등록</b><br><small>인식할 펜 색 <span id="swatch"></span></small></div></div>
+    <label for="regName">이름</label><input id="regName" maxlength="20">
+    <label for="regType">펜 종류</label><select id="regType"></select>
+    <div class="row"><button class="btn big" id="bRegSave">저장하고 이 펜 사용</button><button class="btn" id="bRegRetry" style="flex:1">다시 찍기</button></div>
+  </div>
+</div></div>
+
 <section class="card" id="stat">
   <div class="stats">
     <div><span>다음 점검까지</span><strong id="sNext">-</strong></div>
@@ -203,8 +248,9 @@ input[type=range]{width:min(190px,45vw);height:44px;accent-color:var(--acc)}
   <ul class="tips">
     <li>휴대폰을 거치대로 종이 위 30~40cm에 고정하고 후면 카메라로 비추세요.</li>
     <li>[종이 영역 선택]을 누르고 화면에서 종이 부분을 손가락으로 드래그하세요.</li>
+    <li>[펜 선택]에서 펜 종류를 고르거나, 카메라로 내 펜을 찍어 등록하세요. 등록한 펜은 그 색만 펜으로 인식합니다.</li>
     <li>노란 원이 인식한 펜촉입니다. 펜촉이 지나간 길(노란색) 위에 새로 생긴 가는 선만 잉크로 셉니다.</li>
-    <li>[잉크 인식 보기]를 켜면 잉크로 인식된 선이 빨간색, 펜촉이 지나간 길이 노란색으로 표시됩니다.</li>
+    <li>[잉크 인식 보기]를 켜면 잉크로 인식된 선은 빨간색, 펜촉이 지나간 길은 노란색, 등록한 펜으로 인식된 부분은 하늘색으로 표시됩니다.</li>
     <li>화면이 꺼지거나 다른 앱으로 가면 감시가 멈춥니다. 충전기를 연결해 두세요.</li>
     <li>이미 쓴 선을 덧그리면 새 잉크가 없는 것으로 판단될 수 있습니다.</li>
   </ul>
@@ -214,7 +260,7 @@ input[type=range]{width:min(190px,45vw);height:44px;accent-color:var(--acc)}
 <script>
 {
 const $ = id => document.getElementById(id);
-const VERSION = 'v26.1215.3';   // 버전: v년.월일.순번 (예: v26.1215.1)
+const VERSION = 'v26.1215.4';   // 버전: v년.월일.순번 (예: v26.1215.1)
 if (window.__notChrome && window.__chromeIntent) {
   $('toChrome').classList.add('on');
   $('toChromeBtn').href = window.__chromeIntent;
@@ -230,6 +276,24 @@ if (!S.cfgVer) {                                   // 예전 기본값(8px, 12)�
   S.cfgVer = 2;
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ---------------- 펜 종류 ---------------- */
+// chromaW: 색이 있는 잉크를 진하게 보는 정도 / kDiv: 클수록 가는 선만 잉크로 / radDiv: 잉크 판정 범위
+const PEN_TYPES = {
+  ballpoint:   {name: '볼펜',          desc: '가는 선',            chromaW: .5, contrast: 16, minInk: 30, kDiv: 110, radDiv: 45, ico: ['#2858c8', 5, '#333']},
+  gel:         {name: '젤펜·수성펜',    desc: '조금 굵고 진한 선',   chromaW: .5, contrast: 18, minInk: 30, kDiv: 90,  radDiv: 45, ico: ['#1b1b1b', 6, '#555']},
+  sign:        {name: '사인펜·네임펜',  desc: '굵고 진한 선',       chromaW: .5, contrast: 22, minInk: 40, kDiv: 60,  radDiv: 35, ico: ['#d62828', 8, '#a51d1d']},
+  highlighter: {name: '형광펜',        desc: '넓고 밝은 색 선',     chromaW: 2,  contrast: 16, minInk: 80, kDiv: 25,  radDiv: 15, ico: ['#ffd23f', 11, '#e0a800']},
+  pencil:      {name: '연필',          desc: '옅은 회색 선',        chromaW: 0,  contrast: 10, minInk: 25, kDiv: 110, radDiv: 45, ico: ['#f2a33a', 6, '#6b5a45']},
+};
+const penSvg = ([c, bw, tc]) => `<svg viewBox="0 0 40 40" aria-hidden="true"><g transform="rotate(45 20 20)"><rect x="${20 - bw / 2}" y="2" width="${bw}" height="25" rx="2" fill="${c}"/><path d="M${20 - bw / 2} 27h${bw}l-${bw / 2} 9z" fill="${tc}"/></g></svg>`;
+function curPen() {
+  const sel = S.penSel || '';
+  if (sel.startsWith('preset:')) { const t = sel.slice(7); return PEN_TYPES[t] ? {name: PEN_TYPES[t].name, type: t} : null; }
+  if (sel.startsWith('custom:')) return (S.pens || []).find(p => 'custom:' + p.id === sel) || null;
+  return null;
+}
+const penType = () => PEN_TYPES[(curPen() || {}).type] || PEN_TYPES.ballpoint;
 
 /* ---------------- 기록 ---------------- */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -363,7 +427,7 @@ function erode(src, w, h, rad) {
 }
 /* 가는 선(잉크)만 남기고 굵은 덩어리(펜 몸통·손가락 그림자)는 제거 */
 function thinInk(ink, w, h) {
-  const k = Math.max(2, Math.round(Math.max(w, h) / 110));
+  const k = Math.max(2, Math.round(Math.max(w, h) / penType().kDiv));
   const thick = dilate(erode(ink, w, h, k), w, h, k), o = new Uint8Array(w * h);
   for (let i = 0; i < o.length; i++) o[i] = ink[i] && !thick[i] ? 1 : 0;
   return o;
@@ -402,7 +466,7 @@ function inkMask(img, w, h) {
   const W = w + 1, I = new Float64Array(W * (h + 1));
   for (let y = 0; y < h; y++) { let s = 0;
     for (let x = 0; x < w; x++) { s += img[y * w + x]; I[(y + 1) * W + x + 1] = I[y * W + x + 1] + s; } }
-  const rad = Math.max(4, Math.round(Math.max(w, h) / 45)), C = S.contrast, m = new Uint8Array(w * h);
+  const rad = Math.max(4, Math.round(Math.max(w, h) / penType().radDiv)), C = S.contrast, m = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) { const y0 = Math.max(0, y - rad), y1 = Math.min(h, y + rad + 1);
     for (let x = 0; x < w; x++) { const x0 = Math.max(0, x - rad), x1 = Math.min(w, x + rad + 1);
       const mean = (I[y1 * W + x1] - I[y0 * W + x1] - I[y1 * W + x0] + I[y0 * W + x0]) / ((y1 - y0) * (x1 - x0));
@@ -427,12 +491,14 @@ function processFrame(dt) {
   if (P.w !== w || P.h !== h) { resetProc(); P.w = w; P.h = h; }
   pctx.drawImage(vid, r.x, r.y, r.w, r.h, 0, 0, w, h);
   const d = pctx.getImageData(0, 0, w, h).data;
-  const g = new Float32Array(N), skin = new Uint8Array(N);
+  const g = new Float32Array(N), skin = new Uint8Array(N), penM = new Uint8Array(N);
+  const cw = penType().chromaW, pen = curPen(), pcol = pen && pen.color;
   for (let i = 0, j = 0; i < N; i++, j += 4) {
     const R = d[j], G = d[j + 1], B = d[j + 2], Y = .299 * R + .587 * G + .114 * B;
-    g[i] = Y;
+    g[i] = Y - cw * (Math.max(R, G, B) - Math.min(R, G, B));   // 색 있는 잉크(형광펜 등)도 진하게 보이도록
     const cr = (R - Y) * .713 + 128, cb = (B - Y) * .564 + 128;
     skin[i] = Y > 40 && cr >= 135 && cr <= 180 && cb >= 85 && cb <= 135 ? 1 : 0;
+    if (pcol) penM[i] = Math.abs(cr - pcol.cr) <= 16 && Math.abs(cb - pcol.cb) <= 16 && Math.abs(Y - pcol.y) <= 55 ? 1 : 0;
   }
   const gb = blur3(g, w, h);
   if (!P.prev) { P.prev = gb; P.stable = gb.slice(); P.still = new Float32Array(N); P.ref = inkMask(P.stable, w, h); return 0; }
@@ -445,11 +511,21 @@ function processFrame(dt) {
   // 펜촉이 조금씩 움직일 때만 '쓰는 중'으로 보고, 펜촉이 지나간 길을 기록
   // 펜 후보: 방금 움직였고, 지금 그 자리에 실제로 물체가 있는(종이 배경과 다른) 픽셀
   const pm = new Uint8Array(N); for (let i = 0; i < N; i++) pm[i] = mv[i] && Math.abs(gb[i] - stab[i]) > thr ? 1 : 0;
-  const tip = findTip(pm, sk, skin, w, h), now = performance.now() / 1000;
+  // 등록한 펜이 있으면 그 펜 색인 픽셀만 펜으로 인정
+  let penMoving = 0, penVisible = 0;
+  if (pcol) {
+    const pd = dilate(penM, w, h, 1);
+    for (let i = 0; i < N; i++) { if (sk[i]) continue; if (penM[i]) penVisible++; if (pm[i] && pd[i]) penMoving++; else pm[i] = 0; }
+  }
+  const now = performance.now() / 1000;
+  if (!pcol || penVisible >= 6) P.penSeenT = now;
+  P.penMask = pcol ? penM : null;
+  const tip = findTip(pm, sk, skin, w, h);
   const R = Math.max(3, Math.round(Math.max(w, h) / 50));
   if (!P.path) P.path = new Uint8Array(N);
   const moving = ratio >= .002 && ratio <= .5;            // 너무 크면 흔들림/조명 변화로 보고 제외
-  if (moving) P.write += dt;                               // 펜 움직임 시간: 화면에 움직임이 있으면 셈 (처음 방식)
+  // 펜 움직임 시간: 화면에 움직임이 있으면 셈. 등록한 펜이 있으면 그 펜이 움직일 때만 셈
+  if (moving && (!pcol || penMoving >= 4)) P.write += dt;
   if (tip && moving) {                                     // 펜촉이 지나간 길 기록 (잉크는 이 길 위에서만 셈)
     if (P.tip && now - P.tipT < .5) {
       const dd = Math.hypot(tip.x - P.tip.x, tip.y - P.tip.y);
@@ -499,7 +575,7 @@ function checkInk() {
 }
 
 /* ---------------- 실행 제어 ---------------- */
-let starting = false, gen = 0, running = false, stream = null, startT = 0, nextCheck = 0, lastT = 0, lastFrameT = 0;
+let lastErr = '', starting = false, gen = 0, running = false, stream = null, startT = 0, nextCheck = 0, lastT = 0, lastFrameT = 0;
 let frames = 0, fps = 0, fpsT = 0, fpsN = 0, checks = 0, alarms = 0, alarmOn = false, motion = 0, lastResult = '-';
 
 async function start() {
@@ -543,9 +619,10 @@ function loop(g) {
   const now = performance.now() / 1000;
   if (vid.readyState >= 2 && vid.videoWidth) {
     const dt = Math.min(now - lastT, .5); lastT = now;
-    try { motion = processFrame(dt); } catch (e) { log('영상 처리 오류: ' + e.message, 'error'); }
+    try { motion = processFrame(dt); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('영상 처리 오류: ' + e.message, 'error'); } }
     frames++; fpsN++; lastFrameT = now;
     if (now - fpsT >= 1) { fps = fpsN / (now - fpsT); fpsT = now; fpsN = 0; }
+    if (now >= nextCheck && (!curPen() || regMode)) { nextCheck = now + S.interval; P.write = 0; }
     if (now >= nextCheck) {
       const r = checkInk(); checks++; nextCheck = now + S.interval;
       if (r.alarm) {
@@ -572,6 +649,12 @@ function drawOverlay() {
   const W = ov.clientWidth, H = ov.clientHeight, dpr = devicePixelRatio || 1;
   if (ov.width !== Math.round(W * dpr)) { ov.width = Math.round(W * dpr); ov.height = Math.round(H * dpr); }
   octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, W, H);
+  if (regMode === 'mark' && snap.width) {               // 찍은 사진 위에서 펜 감싸기
+    octx.drawImage(snap, 0, 0, W, H);
+    if (drag) { octx.setLineDash([6, 4]); octx.lineWidth = 3; octx.strokeStyle = '#ffd000';
+      octx.strokeRect(drag.x0, drag.y0, drag.x1 - drag.x0, drag.y1 - drag.y0); octx.setLineDash([]); }
+    return;
+  }
   if (!vid.videoWidth) return;
   const sx = W / vid.videoWidth, sy = H / vid.videoHeight, r = roiPx();
   if (showMask && P.stable) {
@@ -580,6 +663,7 @@ function drawOverlay() {
     const mc = maskCanvas.getContext('2d'), im = mc.createImageData(P.w, P.h);
     for (let i = 0; i < ink.length; i++) {
       if (ink[i]) { im.data[i * 4] = 255; im.data[i * 4 + 1] = 30; im.data[i * 4 + 2] = 30; im.data[i * 4 + 3] = 230; }
+      else if (P.penMask && P.penMask[i]) { im.data[i * 4] = 0; im.data[i * 4 + 1] = 200; im.data[i * 4 + 2] = 255; im.data[i * 4 + 3] = 150; }
       else if (pth && pth[i]) { im.data[i * 4] = 255; im.data[i * 4 + 1] = 210; im.data[i * 4 + 2] = 0; im.data[i * 4 + 3] = 90; }
     }
     mc.putImageData(im, 0, 0);
@@ -607,6 +691,8 @@ function tick() {
     const stale = lastFrameT && now - lastFrameT > 2;
     if (!lastFrameT) setStatus('warn', '… 카메라 연결 중', '');
     else if (stale) setStatus('warn', '▲ 카메라 응답 없음', '화면을 켜 두세요');
+    else if (!curPen()) setStatus('warn', '펜을 선택하세요', '선택 전에는 점검 안 함');
+    else if (regMode) setStatus('warn', '내 펜 등록 중', '등록이 끝나면 점검 시작');
     else if (alarmOn) setStatus('alarm' + (blink ? '' : ' blink'), '! 잉크 없음 — 알람', `알람 ${alarms}회`);
     else setStatus('run', `${frames % 10 < 5 ? '●' : '○'} 실행 중 (감시 중)`, `다음 점검 ${Math.max(0, nextCheck - now).toFixed(0)}초`);
     $('sUp').textContent = fmtUp(now - startT);
@@ -625,10 +711,11 @@ setInterval(tick, 150);
 /* ---------------- 종이 영역 선택 (터치/마우스 드래그) ---------------- */
 let selecting = false, drag = null;
 const pt = e => { const b = ov.getBoundingClientRect(); return {x: e.clientX - b.left, y: e.clientY - b.top}; };
-ov.addEventListener('pointerdown', e => { if (!selecting) return; const p = pt(e); drag = {x0: p.x, y0: p.y, x1: p.x, y1: p.y}; ov.setPointerCapture(e.pointerId); });
+ov.addEventListener('pointerdown', e => { if (!selecting && regMode !== 'mark') return; const p = pt(e); drag = {x0: p.x, y0: p.y, x1: p.x, y1: p.y}; ov.setPointerCapture(e.pointerId); });
 ov.addEventListener('pointermove', e => { if (!drag) return; const p = pt(e); drag.x1 = p.x; drag.y1 = p.y; drawOverlay(); });
 ov.addEventListener('pointerup', () => {
   if (!drag) return;
+  if (regMode === 'mark') { const d0 = drag; drag = null; markPen(d0); return; }
   const W = ov.clientWidth, H = ov.clientHeight;
   const x0 = Math.max(0, Math.min(drag.x0, drag.x1)) / W, x1 = Math.min(W, Math.max(drag.x0, drag.x1)) / W;
   const y0 = Math.max(0, Math.min(drag.y0, drag.y1)) / H, y1 = Math.min(H, Math.max(drag.y0, drag.y1)) / H;
@@ -638,6 +725,120 @@ ov.addEventListener('pointerup', () => {
   hint('종이 영역이 지정되었습니다.'); log('종이 영역을 새로 지정했습니다.');
 });
 function hint(t, on = false) { $('hint').textContent = t; $('hint').className = on ? 'on' : ''; }
+
+/* ---------------- 펜 선택 · 내 펜 등록 ---------------- */
+let regMode = null;                                   // null | 'shoot' | 'mark'
+const snap = document.createElement('canvas'), sctx = snap.getContext('2d', {willReadFrequently: true});
+let regDraft = null;
+const penIcon = p => p.thumb ? `<img src="${p.thumb}" alt="">` : penSvg(PEN_TYPES[p.type].ico);
+function renderPens() {
+  const sel = S.penSel || '';
+  const items = Object.entries(PEN_TYPES).map(([k, t]) =>
+    `<button class="popt" data-sel="preset:${k}" aria-pressed="${sel === 'preset:' + k}"><span class="pico">${penSvg(t.ico)}</span><span><b>${t.name}</b><small>${t.desc} · 모든 펜</small></span></button>`);
+  for (const p of S.pens || []) items.push(
+    `<div class="popt" role="button" tabindex="0" data-sel="custom:${p.id}" aria-pressed="${sel === 'custom:' + p.id}"><span class="pico">${penIcon(p)}</span><span><b>${esc(p.name)}</b><small>${PEN_TYPES[p.type].name} · 이 펜만</small></span><button class="pdel" data-del="${p.id}" aria-label="${esc(p.name)} 삭제">✕</button></div>`);
+  items.push(`<button class="popt add" id="bAddPen">+ 카메라로 내 펜 등록</button>`);
+  $('penGrid').innerHTML = items.join('');
+  const pen = curPen();
+  $('penIco').innerHTML = pen ? penIcon(pen) : '';
+  $('penName').textContent = pen ? pen.name : '펜을 선택하세요';
+}
+function openSheet() { renderPens(); $('regBox').hidden = !regDraft; $('sheet').hidden = false; }
+function closeSheet() { $('sheet').hidden = true; }
+function selectPen(sel) {
+  S.penSel = sel; const t = penType();
+  S.contrast = t.contrast; S.minInk = t.minInk;            // 펜 종류에 맞는 기준으로
+  $('iContrast').value = S.contrast; $('oContrast').textContent = S.contrast; $('iInk').value = S.minInk;
+  save(); resetProc(); alarmOn = false; nextCheck = performance.now() / 1000 + S.interval;
+  renderPens(); log(`펜 선택: ${curPen().name}`);
+}
+$('penGrid').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const id = del.dataset.del, p = (S.pens || []).find(x => x.id === id);
+    S.pens = (S.pens || []).filter(x => x.id !== id);
+    if (S.penSel === 'custom:' + id) S.penSel = '';
+    save(); renderPens(); if (p) log(`등록한 펜 삭제: ${p.name}`); return;
+  }
+  if (e.target.closest('#bAddPen')) { beginReg(); return; }
+  const o = e.target.closest('[data-sel]'); if (!o) return;
+  selectPen(o.dataset.sel); closeSheet();
+});
+$('bPen').addEventListener('click', openSheet);
+$('shClose').addEventListener('click', () => { regDraft = null; closeSheet(); });
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') { regDraft = null; closeSheet(); } });
+$('regType').innerHTML = Object.entries(PEN_TYPES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
+
+async function beginReg() {
+  closeSheet(); regDraft = null;
+  if (!running) await start();
+  if (!running) { hint('카메라가 켜져야 펜을 찍을 수 있습니다.', true); return; }
+  regMode = 'shoot'; $('regBar').hidden = false; $('bShot').hidden = false;
+  $('bShot').textContent = '찍기';
+  $('regMsg').textContent = '펜을 종이 위에 잘 보이게 놓고 [찍기]를 누르세요.';
+  $('cam').scrollIntoView({block: 'nearest'});
+}
+function endReg() { regMode = null; $('regBar').hidden = true; drag = null; nextCheck = performance.now() / 1000 + S.interval; }
+$('bShot').addEventListener('click', () => {            // 찍기 / 다시 찍기: 지금 화면을 사진으로 고정
+  if (!vid.videoWidth) return;
+  const sc = Math.min(1, 640 / vid.videoWidth);
+  snap.width = Math.round(vid.videoWidth * sc); snap.height = Math.round(vid.videoHeight * sc);
+  sctx.drawImage(vid, 0, 0, snap.width, snap.height);
+  regMode = 'mark'; $('bShot').textContent = '다시 찍기';
+  $('regMsg').textContent = '사진 속 펜을 손가락으로 드래그해 감싸 주세요.';
+});
+$('bRegCancel').addEventListener('click', () => { endReg(); hint('펜 등록을 취소했습니다.'); });
+$('bRegRetry').addEventListener('click', () => { regDraft = null; $('regBox').hidden = true; beginReg(); });
+
+// 감싼 영역에서 펜 색 뽑기: 테두리(종이) 밝기와 다른, 피부색이 아닌 픽셀들의 중간값
+function markPen(dr) {
+  const W = ov.clientWidth, H = ov.clientHeight, kx = snap.width / W, ky = snap.height / H;
+  const x0 = Math.max(0, Math.round(Math.min(dr.x0, dr.x1) * kx)), x1 = Math.min(snap.width, Math.round(Math.max(dr.x0, dr.x1) * kx));
+  const y0 = Math.max(0, Math.round(Math.min(dr.y0, dr.y1) * ky)), y1 = Math.min(snap.height, Math.round(Math.max(dr.y0, dr.y1) * ky));
+  if (x1 - x0 < 12 || y1 - y0 < 12) { $('regMsg').textContent = '너무 작습니다. 펜 전체를 크게 감싸 주세요.'; return; }
+  const bw = x1 - x0, bh = y1 - y0, d = sctx.getImageData(x0, y0, bw, bh).data;
+  const px = [], border = [];
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+    const j = (y * bw + x) * 4, R = d[j], G = d[j + 1], B = d[j + 2], Y = .299 * R + .587 * G + .114 * B;
+    const cr = (R - Y) * .713 + 128, cb = (B - Y) * .564 + 128;
+    const v = {Y, cr, cb};
+    if (x < 3 || y < 3 || x >= bw - 3 || y >= bh - 3) border.push(v); else px.push(v);
+  }
+  const med = (a, k) => { const s = a.map(v => v[k]).sort((p, q) => p - q); return s[s.length >> 1]; };
+  const paper = {Y: med(border, 'Y'), cr: med(border, 'cr'), cb: med(border, 'cb')};
+  const penPx = px.filter(v => !(v.Y > 40 && v.cr >= 135 && v.cr <= 180 && v.cb >= 85 && v.cb <= 135) &&
+    (Math.abs(v.Y - paper.Y) > 30 || Math.abs(v.cr - paper.cr) + Math.abs(v.cb - paper.cb) > 18));
+  if (penPx.length < 30) { $('regMsg').textContent = '펜을 찾지 못했습니다. 펜만 딱 맞게 감싸 주세요.'; return; }
+  const color = {y: Math.round(med(penPx, 'Y')), cr: Math.round(med(penPx, 'cr')), cb: Math.round(med(penPx, 'cb'))};
+  const tc = document.createElement('canvas'), ts = 96 / Math.max(bw, bh);
+  tc.width = Math.max(1, Math.round(bw * ts)); tc.height = Math.max(1, Math.round(bh * ts));
+  tc.getContext('2d').drawImage(snap, x0, y0, bw, bh, 0, 0, tc.width, tc.height);
+  regDraft = {color, thumb: tc.toDataURL('image/jpeg', .7)};
+  const Y = color.y, cr = color.cr - 128, cb = color.cb - 128;
+  const rgb = [Y + 1.403 * cr, Y - .344 * cb - .714 * cr, Y + 1.773 * cb].map(v => Math.max(0, Math.min(255, Math.round(v))));
+  $('swatch').style.background = `rgb(${rgb.join(',')})`;
+  $('regThumb').src = regDraft.thumb;
+  $('regName').value = `내 펜 ${(S.pens || []).length + 1}`;
+  $('regType').value = (curPen() || {}).type || 'ballpoint';
+  endReg(); openSheet();
+  $('regBox').scrollIntoView({block: 'nearest'});
+}
+$('bRegSave').addEventListener('click', () => {
+  if (!regDraft) return;
+  const p = {id: Date.now().toString(36), name: ($('regName').value || '내 펜').trim().slice(0, 20),
+             type: $('regType').value, color: regDraft.color, thumb: regDraft.thumb};
+  S.pens = (S.pens || []).concat(p); regDraft = null; $('regBox').hidden = true;
+  selectPen('custom:' + p.id); closeSheet(); log(`내 펜 등록: ${p.name}`);
+});
+setInterval(() => {                                    // 펜 인식 상태 표시
+  const pen = curPen(), st = $('penState');
+  if (!pen) { st.textContent = '선택 전에는 점검하지 않습니다'; st.className = 'off'; return; }
+  if (!pen.color) { st.textContent = `${PEN_TYPES[pen.type].name} 기준 · 모든 펜 인식`; st.className = ''; return; }
+  const seen = running && performance.now() / 1000 - (P.penSeenT || 0) < 1;
+  st.textContent = !running ? '등록한 펜만 인식' : seen ? '등록한 펜 보임' : '등록한 펜이 안 보임';
+  st.className = !running ? '' : seen ? 'on' : 'off';
+}, 300);
+renderPens();
 
 /* ---------------- 버튼 · 설정 ---------------- */
 $('bStart').addEventListener('click', () => running ? stop() : start());
@@ -713,6 +914,7 @@ $('verTag').textContent = VERSION;
 log(`버전 ${VERSION} · ${browserName}에서 열림`);
 
 /* 열자마자 자동 시작 */
+if (!curPen()) openSheet();                            // 처음 실행: 펜부터 선택
 if (APP) unlockAudio();                            // 앱에서는 터치 없이 소리 사용 가능
 if (S.autoStart && window.isSecureContext) {
   if (!window.__notChrome) start();
