@@ -214,16 +214,21 @@ input[type=range]{width:min(190px,45vw);height:44px;accent-color:var(--acc)}
 <script>
 {
 const $ = id => document.getElementById(id);
-const VERSION = 'v26.1215.1';   // 버전: v년.월일.순번 (예: v26.1215.1)
+const VERSION = 'v26.1215.3';   // 버전: v년.월일.순번 (예: v26.1215.1)
 if (window.__notChrome && window.__chromeIntent) {
   $('toChrome').classList.add('on');
   $('toChromeBtn').href = window.__chromeIntent;
 }
 const KEY = 'penInkAlarm.v1';
-const DEF = {interval:10, minWrite:2, minInk:8, contrast:12, cam:'environment', soundOn:true,
+const DEF = {interval:10, minWrite:2, minInk:30, contrast:16, cam:'environment', soundOn:true,
   sound:'beep3', volume:80, repeat:2, vib:true, wake:true, autoStart:true, tipDir:'auto', motionThr:18, settle:0.6, roi:null};
 let S = {...DEF};
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (!S.cfgVer) {                                   // 예전 기본값(8px, 12)을 쓰던 설정은 새 기본값으로
+  if (S.minInk <= 8) S.minInk = DEF.minInk;
+  if (S.contrast === 12) S.contrast = DEF.contrast;
+  S.cfgVer = 2;
+}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 /* ---------------- 기록 ---------------- */
@@ -370,7 +375,7 @@ function findTip(mv, sk, skin, w, h) {
     const i = y * w + x; if (!mv[i] || sk[i]) continue;
     if (mv[i - 1] + mv[i + 1] + mv[i - w] + mv[i + w] >= 2) { xs.push(x); ys.push(y); }
   }
-  const n = xs.length; if (n < 6 || n > N * .25) return null;
+  const n = xs.length; if (n < 6 || n > N * .6) return null;
   const pick0 = f => { let best = -Infinity, bi = 0; for (let k = 0; k < n; k++) { const v = f(xs[k], ys[k]); if (v > best) { best = v; bi = k; } } return {x: xs[bi], y: ys[bi]}; };
   const pick = f => { const t = pick0(f), tl = pick0((x, y) => (x - t.x) ** 2 + (y - t.y) ** 2); t.tx = tl.x; t.ty = tl.y; return t; };
   const DIRS = {up: (x, y) => -y, down: (x, y) => y, left: (x, y) => -x, right: (x, y) => x};
@@ -443,11 +448,13 @@ function processFrame(dt) {
   const tip = findTip(pm, sk, skin, w, h), now = performance.now() / 1000;
   const R = Math.max(3, Math.round(Math.max(w, h) / 50));
   if (!P.path) P.path = new Uint8Array(N);
-  if (tip && ratio >= .002 && ratio <= .5) {               // 너무 크면 흔들림/조명 변화로 보고 제외
+  const moving = ratio >= .002 && ratio <= .5;            // 너무 크면 흔들림/조명 변화로 보고 제외
+  if (moving) P.write += dt;                               // 펜 움직임 시간: 화면에 움직임이 있으면 셈 (처음 방식)
+  if (tip && moving) {                                     // 펜촉이 지나간 길 기록 (잉크는 이 길 위에서만 셈)
     if (P.tip && now - P.tipT < .5) {
       const dd = Math.hypot(tip.x - P.tip.x, tip.y - P.tip.y);
-      if (dd >= .3 && dd <= Math.max(w, h) * .2) { P.write += dt; stampLine(P.path, w, h, P.tip, tip, R); }
-    }
+      stampLine(P.path, w, h, dd <= Math.max(w, h) * .2 ? P.tip : tip, tip, R);
+    } else stampLine(P.path, w, h, tip, tip, R);
     P.tip = tip; P.tipT = now;
   }
   P.curTip = tip && now - P.tipT < .5 ? tip : null;
@@ -467,9 +474,27 @@ function checkInk() {
   const body = new Uint8Array(N);
   if (P.tip && P.tip.tx !== undefined) stampLine(body, w, h, P.tip, {x: P.tip.tx, y: P.tip.ty}, Math.max(4, Math.round(Math.max(w, h) / 35)));
   // 새 잉크 = 펜촉이 지나간 길 위에 새로 생긴 가는 선
-  let n = 0; for (let i = 0; i < N; i++) if (thin[i] && !refD[i] && !body[i] && (path[i] || (prev && prev[i]))) n++;
+  const cand = new Uint8Array(N);
+  for (let i = 0; i < N; i++) if (thin[i] && !refD[i] && !body[i] && (path[i] || (prev && prev[i]))) cand[i] = 1;
+  // 작은 점(종이 결·노출 변화 잡음)은 버리고, 선 모양 덩어리만 잉크로 셈
+  const minComp = Math.max(6, Math.round(Math.max(w, h) / 40)), stack = [];
+  let n = 0;
+  for (let i0 = 0; i0 < N; i0++) {
+    if (cand[i0] !== 1) continue;
+    const comp = []; cand[i0] = 2; stack.push(i0);
+    while (stack.length) {
+      const i = stack.pop(); comp.push(i); const x = i % w, y = (i / w) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const j = yy * w + xx; if (cand[j] === 1) { cand[j] = 2; stack.push(j); }
+      }
+    }
+    if (comp.length >= minComp) n += comp.length;
+  }
   const wrote = P.write, alarm = wrote >= S.minWrite && n < S.minInk;
-  P.ref = ink; P.write = 0; P.pathPrev = P.path; P.path = new Uint8Array(N);
+  // 한 번 본 잉크는 계속 '기존 잉크'로 기억 → 펜이 지나가며 가렸다 드러나도 새 잉크로 다시 세지 않음
+  for (let i = 0; i < N; i++) if (ink[i]) P.ref[i] = 1;
+  P.write = 0; P.pathPrev = P.path; P.path = new Uint8Array(N);
   return {alarm, n, wrote};
 }
 
@@ -531,7 +556,7 @@ function loop(g) {
       } else if (r.wrote >= S.minWrite) {
         alarmOn = false; lastResult = `정상 (펜 ${r.wrote.toFixed(1)}초, 새 잉크 ${r.n}px)`;
         log(`정상 - 펜 ${r.wrote.toFixed(1)}초, 새 잉크 ${r.n}px`, 'ok');
-      } else { alarmOn = false; lastResult = '펜 움직임 없음'; }
+      } else { alarmOn = false; lastResult = `판정 안 함 - 펜 움직임 ${r.wrote.toFixed(1)}초 (기준 ${S.minWrite}초 미만)`; }
     }
   }
   drawOverlay();
