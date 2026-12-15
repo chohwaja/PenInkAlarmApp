@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213d">
+<meta name="mobile-web-app-capable" content="yes">
+<title>잉크 없는 펜 감지 알람</title>
+<meta name="claude:search" content="휴대폰 카메라로 종이를 비추고, 펜이 움직였는데 새 잉크 자국이 생기지 않으면 알람을 울리는 모바일 웹앱입니다. 점검 주기, 알람 소리, 볼륨, 진동을 설정하고 실행 상태와 기록을 화면에서 확인합니다.">
+<script>
+/* 안드로이드에서 크롬이 아닌 브라우저(카카오톡·네이버·밴드 등 앱 내부 브라우저, 삼성 인터넷 등)로
+   열리면 자동으로 크롬에서 다시 엽니다. 한 번 시도해서 안 되면 화면 위에 [크롬으로 열기] 버튼을 보여 줍니다. */
+(function () {
+  var ua = navigator.userAgent || '';
+  if (/PenInkAlarmApp/.test(ua)) return;          // 설치한 앱(APK) 안에서는 그대로 실행
+  if (!/Android/i.test(ua) || !/^https?:$/.test(location.protocol)) return;
+  var notChrome = /SamsungBrowser|KAKAOTALK|NAVER|Whale|Line\/|Instagram|FBAN|FBAV|EdgA|OPR\/|DaumApps|Band\/|everytimeApp|; wv\)|Version\/[\d.]+ Chrome/i.test(ua);
+  var isChrome = /Chrome\/\d+/.test(ua) && !notChrome;
+  window.__notChrome = !isChrome;
+  if (isChrome) return;
+  var url = location.href.split('#')[0];
+  var store = 'https://play.google.com/store/apps/details?id=com.android.chrome';
+  var intent = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=' + location.protocol.replace(':', '') +
+               ';package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(store) + ';end';
+  window.__chromeIntent = intent;
+  function go(u) { location.href = u; }
+  var isKakao = /KAKAOTALK/i.test(ua);
+  var tried = false;
+  try { tried = sessionStorage.getItem('penInkTriedChrome') === '1'; sessionStorage.setItem('penInkTriedChrome', '1'); } catch (e) {}
+  if (tried) return;
+  go(intent);                                   // 크롬으로 바로 열기
+  if (isKakao) {
+    // 크롬으로 넘어가지 못하면(1.5초 뒤에도 화면이 그대로면) 카톡의 '다른 브라우저로 열기' 사용
+    setTimeout(function () {
+      if (document.visibilityState === 'visible') go('kakaotalk://web/openExternal?url=' + encodeURIComponent(url));
+    }, 1500);
+    // 크롬으로 넘어가면 카톡 안의 빈 브라우저 창은 닫기
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) setTimeout(function () { go('kakaotalk://inappbrowser/close'); }, 300);
+    });
+  }
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='%23fafaf5' stroke='%23333' stroke-width='3'/%3E%3Cpath d='M16 50l4-5 28-28 5 5-28 28z' fill='%232858c8'/%3E%3Ccircle cx='48' cy='48' r='11' fill='%23d62828'/%3E%3Crect x='46.5' y='40' width='3' height='10' fill='%23fff'/%3E%3Crect x='46.5' y='52' width='3' height='3' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#0c1220);--card:light-dark(#ffffff,#161e30);--ink:light-dark(#14213d,#e8ecf5);--mut:light-dark(#5b6478,#9aa4ba);--line:light-dark(#d9dee8,#26304a);--acc:#2858c8;--ok:#1e9e4a;--bad:#d62828;--warn:#e08a00;--off:#6b7280}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#st{position:sticky;top:0;z-index:5;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--off);color:#fff;display:flex;align-items:center;gap:12px}
+#st b{font-size:20px;line-height:1.2;flex:1}
+#st small{font-size:13px;opacity:.9;text-align:right}
+#st.run{background:var(--ok)}#st.alarm{background:var(--bad)}#st.warn{background:var(--warn)}
+#st.alarm.blink{background:#8f1b1b}
+</style>
+<style>
+#toChrome{display:none;background:#fff4d6;color:#4a3500;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;font-size:15px;line-height:1.4;gap:10px;align-items:center}
+#toChrome.on{display:flex}
+#toChrome p{margin:0;flex:1}
+#toChrome a{flex:none;background:#2858c8;color:#fff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:10px;min-height:44px;display:grid;place-items:center}
+</style>
+<div id="toChrome" role="alert"><p><b>크롬에서 열어 주세요.</b><br>지금 브라우저에서는 카메라·알람이 제대로 작동하지 않을 수 있습니다.</p><a id="toChromeBtn" href="#">크롬으로 열기</a></div>
+<header id="st"><b id="stText">■ 정지됨</b><small id="stSub">[시작]을 누르세요</small></header>
+
+<style>
+main{max-width:720px;margin:0 auto;padding:12px 12px 24px}
+#cam{position:relative;background:#111;border-radius:12px;overflow:hidden;aspect-ratio:16/9;border:4px solid #111;touch-action:none}
+#cam.alarm{border-color:var(--bad)}
+#vid,#ov{position:absolute;inset:0;width:100%;height:100%}
+#vid{object-fit:fill}
+#ph{position:absolute;inset:0;display:grid;place-items:center;color:#aab;font-size:15px;text-align:center;padding:20px}
+#ph[hidden]{display:none}
+#hint{margin:6px 2px 0;font-size:14px;color:var(--mut);min-height:21px}
+#hint.on{color:var(--acc);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn.big{flex:1 1 100%;font-size:18px;font-weight:700;background:var(--acc);color:#fff;border:0;min-height:54px}
+.btn.big.stop{background:#374151}
+.btn.sm{flex:1 1 calc(50% - 4px)}
+.btn[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+</style>
+<style>
+#unlock{display:none;width:100%;min-height:52px;margin:0 0 10px;border:0;border-radius:12px;background:#ffd23f;color:#3a2a00;font-size:16px;font-weight:700;cursor:pointer;padding:10px 14px}
+#unlock.on{display:block}
+</style>
+<main>
+<button id="unlock" type="button">♪ 화면을 한 번 터치하면 알람 소리·진동이 켜집니다</button>
+<section>
+  <div id="cam">
+    <video id="vid" playsinline muted></video>
+    <canvas id="ov"></canvas>
+    <div id="ph">휴대폰을 거치대로 종이 위에 고정하고<br>[시작]을 누르세요</div>
+  </div>
+  <p id="hint"></p>
+  <div class="row">
+    <button class="btn big" id="bStart">▶ 시작</button>
+    <button class="btn sm" id="bRoi">종이 영역 선택</button>
+    <button class="btn sm" id="bFull">전체 화면 사용</button>
+    <button class="btn sm" id="bReset">잉크 기준 초기화</button>
+    <button class="btn sm" id="bMask" aria-pressed="false">잉크 인식 보기</button>
+  </div>
+</section>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+.card h2{font-size:17px;margin:0 0 10px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.stats div{display:flex;flex-direction:column}
+.stats span{font-size:13px;color:var(--mut)}
+.stats strong{font-size:18px;font-variant-numeric:tabular-nums}
+#bar{height:10px;border-radius:6px;background:var(--line);margin-top:12px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--acc)}
+#res{margin-top:10px;font-weight:600}
+#res.bad{color:var(--bad)}
+</style>
+<section class="card">
+  <h2>실행 상태</h2>
+  <div class="stats">
+    <div><span>실행 시간</span><strong id="sUp">-</strong></div>
+    <div><span>카메라 FPS · 프레임</span><strong id="sFps">-</strong></div>
+    <div><span>다음 점검까지</span><strong id="sNext">-</strong></div>
+    <div><span>이번 주기 펜 움직임</span><strong id="sPen">-</strong></div>
+    <div><span>점검 횟수</span><strong id="sChk">0</strong></div>
+    <div><span>알람 횟수</span><strong id="sAlm">0</strong></div>
+  </div>
+  <div id="bar"><i></i></div>
+  <div id="res">마지막 점검 결과: -</div>
+</section>
+
+<style>
+.f{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.f:first-of-type{border-top:0}
+.f label{font-size:15px}
+.f small{display:block;color:var(--mut);font-size:13px}
+.num{display:flex;align-items:center;gap:4px}
+.num button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:20px;cursor:pointer}
+.num input{width:72px;height:44px;text-align:center;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:16px;max-width:190px}
+input[type=range]{width:min(190px,45vw);height:44px;accent-color:var(--acc)}
+.sw{width:52px;height:30px;accent-color:var(--acc)}
+.vol{display:flex;align-items:center;gap:6px}
+.vol output{width:44px;text-align:right;font-variant-numeric:tabular-nums}
+#fileName{font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+</style>
+<section class="card">
+  <h2>점검 설정</h2>
+  <div class="f"><label for="iInt">알람 점검 주기 (초)<small>1~3600초, 실행 중에도 바로 적용</small></label>
+    <div class="num"><button data-step="iInt:-1" aria-label="주기 줄이기">−</button><input id="iInt" type="number" inputmode="decimal" min="1" max="3600" step="1"><button data-step="iInt:1" aria-label="주기 늘리기">+</button></div></div>
+  <div class="f"><label for="iWrite">최소 펜 움직임 (초)<small>이보다 오래 움직였을 때만 판정</small></label>
+    <div class="num"><button data-step="iWrite:-0.5" aria-label="줄이기">−</button><input id="iWrite" type="number" inputmode="decimal" min="0.5" max="60" step="0.5"><button data-step="iWrite:0.5" aria-label="늘리기">+</button></div></div>
+  <div class="f"><label for="iInk">새 잉크 최소 픽셀<small>이보다 적으면 '잉크 없음'</small></label>
+    <div class="num"><button data-step="iInk:-2" aria-label="줄이기">−</button><input id="iInk" type="number" inputmode="numeric" min="1" max="5000" step="1"><button data-step="iInk:2" aria-label="늘리기">+</button></div></div>
+  <div class="f"><label for="iContrast">잉크 인식 민감도<small>낮출수록 흐린 펜도 인식</small></label>
+    <div class="vol"><input id="iContrast" type="range" min="4" max="30" step="1"><output id="oContrast"></output></div></div>
+  <div class="f"><label for="iAuto">열면 자동으로 시작<small>페이지를 열자마자 카메라 허용 창이 뜨고 감시 시작</small></label><input id="iAuto" class="sw" type="checkbox"></div>
+  <div class="f"><label for="iCam">카메라</label>
+    <select id="iCam"><option value="environment">후면 카메라</option><option value="user">전면 카메라</option></select></div>
+</section>
+
+<section class="card">
+  <h2>알람 소리 · 진동</h2>
+  <div class="f"><label for="iSoundOn">알람 소리 켜기</label><input id="iSoundOn" class="sw" type="checkbox"></div>
+  <div class="f"><label for="iSound">소리 종류</label><select id="iSound"></select></div>
+  <div class="f"><label for="iVol">볼륨<small>휴대폰 미디어 음량도 함께 올려 주세요</small></label>
+    <div class="vol"><input id="iVol" type="range" min="0" max="100" step="1"><output id="oVol"></output></div></div>
+  <div class="f"><label for="iRep">반복 횟수</label>
+    <div class="num"><button data-step="iRep:-1" aria-label="줄이기">−</button><input id="iRep" type="number" inputmode="numeric" min="1" max="10" step="1"><button data-step="iRep:1" aria-label="늘리기">+</button></div></div>
+  <div class="f"><label for="iFile">내 소리 파일<small id="fileName">선택 안 됨</small></label>
+    <label class="btn" style="display:grid;place-items:center">파일 선택<input id="iFile" type="file" accept="audio/*" hidden></label></div>
+  <div class="f"><label for="iVib">진동 켜기</label><input id="iVib" class="sw" type="checkbox"></div>
+  <div class="f"><label for="iWake">화면 꺼짐 방지<small>감시 중 화면이 꺼지지 않게 함</small></label><input id="iWake" class="sw" type="checkbox"></div>
+  <div class="row"><button class="btn" id="bTest" style="flex:1">▶ 알람 들어보기</button></div>
+</section>
+
+<style>
+#log{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;font-size:14px}
+#log li{padding:6px 0;border-top:1px solid var(--line);display:flex;gap:8px}
+#log li:first-child{border-top:0}
+#log time{color:var(--mut);font-variant-numeric:tabular-nums;flex:none}
+#log .alarm{color:var(--bad);font-weight:600}#log .ok{color:var(--ok)}#log .error{color:var(--warn)}
+.tips{font-size:14px;color:var(--mut);margin:0;padding-left:18px}
+</style>
+<section class="card">
+  <h2>기록</h2>
+  <ul id="log"></ul>
+</section>
+<p id="ver" style="text-align:center;color:var(--mut);font-size:13px;margin:16px 0 0"></p>
+<section class="card">
+  <h2>사용 팁</h2>
+  <ul class="tips">
+    <li>휴대폰을 거치대로 종이 위 30~40cm에 고정하고 후면 카메라로 비추세요.</li>
+    <li>[종이 영역 선택]을 누르고 화면에서 종이 부분을 손가락으로 드래그하세요.</li>
+    <li>[잉크 인식 보기]를 켜면 인식된 잉크가 빨간색으로 표시됩니다. 값 조절에 쓰세요.</li>
+    <li>화면이 꺼지거나 다른 앱으로 가면 감시가 멈춥니다. 충전기를 연결해 두세요.</li>
+    <li>이미 쓴 선을 덧그리면 새 잉크가 없는 것으로 판단될 수 있습니다.</li>
+  </ul>
+</section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const VERSION = '1.6 (12/15)';
+if (window.__notChrome && window.__chromeIntent) {
+  $('toChrome').classList.add('on');
+  $('toChromeBtn').href = window.__chromeIntent;
+}
+const KEY = 'penInkAlarm.v1';
+const DEF = {interval:10, minWrite:2, minInk:8, contrast:12, cam:'environment', soundOn:true,
+  sound:'beep3', volume:80, repeat:2, vib:true, wake:true, autoStart:true, motionThr:18, settle:0.6, roi:null};
+let S = {...DEF};
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ---------------- 기록 ---------------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hhmmss = d => d.toTimeString().slice(0, 8);
+function log(msg, kind = 'info') {
+  const li = document.createElement('li');
+  li.innerHTML = `<time>${hhmmss(new Date())}</time><span class="${kind}">${esc(msg)}</span>`;
+  const ul = $('log'); ul.prepend(li);
+  while (ul.children.length > 150) ul.lastChild.remove();
+}
+
+/* ---------------- 소리 (Web Audio) ---------------- */
+let AC = null, gainNode = null, customBuf = null, playingUntil = 0;
+const SOUNDS = [
+  ['beep3', '삐삐삐 (기본)'], ['fast', '빠른 경고음'], ['siren', '사이렌'],
+  ['chime', '딩동 차임'], ['long', '긴 경고음'], ['clock', '자명종'], ['custom', '내 소리 파일']];
+$('iSound').innerHTML = SOUNDS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+
+function ensureAudio() {
+  if (!AC) {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    AC = new C(); gainNode = AC.createGain(); gainNode.connect(AC.destination);
+  }
+  if (AC.state === 'suspended') AC.resume().catch(() => {});
+  return AC;
+}
+function synth(name) {
+  const sr = AC.sampleRate, parts = [];
+  const tone = (f, d) => { const n = Math.round(sr * d), a = new Float32Array(n), fd = Math.min(n >> 1, sr * .01 | 0);
+    for (let i = 0; i < n; i++) { let v = Math.sin(2 * Math.PI * f * i / sr); if (i < fd) v *= i / fd; if (i > n - fd) v *= (n - i) / fd; a[i] = v; } parts.push(a); };
+  const gap = d => parts.push(new Float32Array(Math.round(sr * d)));
+  const sweep = (f0, f1, d) => { const n = Math.round(sr * d), a = new Float32Array(n); let ph = 0;
+    for (let i = 0; i < n; i++) { ph += 2 * Math.PI * (f0 + (f1 - f0) * i / n) / sr; a[i] = Math.sin(ph); } parts.push(a); };
+  const chime = (f, d) => { const n = Math.round(sr * d), a = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const t = i / sr; a[i] = (Math.sin(2 * Math.PI * f * t) + .3 * Math.sin(4 * Math.PI * f * t)) * Math.exp(-t * 4); } parts.push(a); };
+  const rep = (k, fn) => { for (let i = 0; i < k; i++) fn(); };
+  switch (name) {
+    case 'fast': rep(8, () => { tone(2400, .07); gap(.05); }); break;
+    case 'siren': rep(2, () => { sweep(700, 1500, .45); sweep(1500, 700, .45); }); break;
+    case 'chime': chime(988, .6); chime(784, .9); break;
+    case 'long': tone(1000, 1.2); break;
+    case 'clock': rep(2, () => { rep(4, () => { tone(2000, .05); gap(.04); }); gap(.25); }); break;
+    default: rep(3, () => { tone(1800, .2); gap(.08); });
+  }
+  const len = parts.reduce((s, a) => s + a.length, 0), out = new Float32Array(len); let o = 0, pk = 1e-9;
+  for (const a of parts) { out.set(a, o); o += a.length; }
+  for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(out[i]));
+  for (let i = 0; i < len; i++) out[i] = out[i] / pk * .95;
+  const b = AC.createBuffer(1, len, sr); b.copyToChannel(out, 0); return b;
+}
+const bufCache = {};
+function playAlarm(repeat = S.repeat) {
+  if (!S.soundOn || S.volume <= 0 || !ensureAudio()) return;
+  const now = AC.currentTime;
+  if (now < playingUntil) return;                       // 겹쳐서 울리지 않게
+  const buf = S.sound === 'custom' && customBuf ? customBuf : (bufCache[S.sound] ||= synth(S.sound === 'custom' ? 'beep3' : S.sound));
+  gainNode.gain.setValueAtTime(S.volume / 100, now);
+  let t = now + .02;
+  for (let i = 0; i < Math.max(1, repeat); i++) {
+    const src = AC.createBufferSource(); src.buffer = buf; src.connect(gainNode); src.start(t);
+    t += buf.duration + .25;
+  }
+  playingUntil = t;
+}
+const APP = window.AndroidBridge || null;          // 설치한 앱(APK)이 제공하는 기능
+function vibrate() {
+  if (!S.vib) return;
+  try { if (APP) APP.vibrate(); else if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 600]); } catch (e) {}
+}
+
+/* 내 소리 파일: IndexedDB에 보관해 다음에도 사용 */
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('penInkAlarm', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function idbPut(k, v) { const db = await idb(); return new Promise(r => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').put(v, k); t.oncomplete = r; t.onerror = r; }); }
+async function idbGet(k) { const db = await idb(); return new Promise(r => { const q = db.transaction('f').objectStore('f').get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); }
+let customRaw = null;
+async function decodeCustom() {
+  if (!customRaw || !ensureAudio()) return;
+  try { customBuf = await AC.decodeAudioData(customRaw.data.slice(0)); }
+  catch (e) { customBuf = null; log('소리 파일을 읽지 못했습니다. 다른 파일을 골라 주세요.', 'error'); }
+}
+idbGet('custom').then(v => { if (v) { customRaw = v; $('fileName').textContent = v.name; } }).catch(() => {});
+$('iFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  customRaw = {name: f.name, data: await f.arrayBuffer()};
+  $('fileName').textContent = f.name;
+  idbPut('custom', customRaw).catch(() => {});
+  S.sound = 'custom'; $('iSound').value = 'custom'; save();
+  await decodeCustom(); playAlarm(1);
+  log(`알람 소리 파일: ${f.name}`);
+});
+
+/* ---------------- 화면 켜짐 유지 ---------------- */
+let wakeLock = null;
+async function lockWake() {
+  if (APP) { try { APP.keepScreenOn(!!(S.wake && running)); } catch (e) {} return; }
+  if (!S.wake || !running || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+function unlockWake() { if (APP) { try { APP.keepScreenOn(false); } catch (e) {} } if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
+
+/* ---------------- 영상 처리 ---------------- */
+const vid = $('vid'), ov = $('ov'), octx = ov.getContext('2d');
+const pc = document.createElement('canvas'), pctx = pc.getContext('2d', {willReadFrequently: true});
+const MAXP = 320;                    // 처리 해상도(긴 변)
+let P = {};
+const resetProc = () => { P = {prev: null, stable: null, still: null, ref: null, ink: null, write: 0, w: 0, h: 0}; };
+resetProc();
+
+function blur3(src, w, h) {
+  const t = new Float32Array(w * h), o = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) { const r = y * w;
+    for (let x = 0; x < w; x++) t[r + x] = (src[r + Math.max(0, x - 1)] + src[r + x] + src[r + Math.min(w - 1, x + 1)]) / 3; }
+  for (let y = 0; y < h; y++) { const u = Math.max(0, y - 1) * w, d = Math.min(h - 1, y + 1) * w, r = y * w;
+    for (let x = 0; x < w; x++) o[r + x] = (t[u + x] + t[r + x] + t[d + x]) / 3; }
+  return o;
+}
+function dilate(src, w, h, rad) {
+  const t = new Uint8Array(w * h), o = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) { const r = y * w; let last = -1e9;
+    for (let x = 0; x < w + rad; x++) { if (x < w && src[r + x]) last = x; const tx = x - rad; if (tx >= 0 && x - last <= 2 * rad) t[r + tx] = 1; } }
+  for (let x = 0; x < w; x++) { let last = -1e9;
+    for (let y = 0; y < h + rad; y++) { if (y < h && t[y * w + x]) last = y; const ty = y - rad; if (ty >= 0 && y - last <= 2 * rad) o[ty * w + x] = 1; } }
+  return o;
+}
+function inkMask(img, w, h) {
+  const W = w + 1, I = new Float64Array(W * (h + 1));
+  for (let y = 0; y < h; y++) { let s = 0;
+    for (let x = 0; x < w; x++) { s += img[y * w + x]; I[(y + 1) * W + x + 1] = I[y * W + x + 1] + s; } }
+  const rad = Math.max(4, Math.round(Math.max(w, h) / 45)), C = S.contrast, m = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) { const y0 = Math.max(0, y - rad), y1 = Math.min(h, y + rad + 1);
+    for (let x = 0; x < w; x++) { const x0 = Math.max(0, x - rad), x1 = Math.min(w, x + rad + 1);
+      const mean = (I[y1 * W + x1] - I[y0 * W + x1] - I[y1 * W + x0] + I[y0 * W + x0]) / ((y1 - y0) * (x1 - x0));
+      m[y * w + x] = img[y * w + x] < mean - C ? 1 : 0; } }
+  const o = new Uint8Array(w * h);               // 외톨이 점(노이즈) 제거
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (!m[i]) continue;
+    const n = m[i - w - 1] + m[i - w] + m[i - w + 1] + m[i - 1] + m[i + 1] + m[i + w - 1] + m[i + w] + m[i + w + 1];
+    if (n >= 2) o[i] = 1; }
+  return o;
+}
+function roiPx() {
+  const vw = vid.videoWidth, vh = vid.videoHeight;
+  if (!S.roi) return {x: 0, y: 0, w: vw, h: vh};
+  const r = S.roi;  // 0~1 비율
+  const x = Math.round(r.x * vw), y = Math.round(r.y * vh);
+  return {x, y, w: Math.max(8, Math.min(vw - x, Math.round(r.w * vw))), h: Math.max(8, Math.min(vh - y, Math.round(r.h * vh)))};
+}
+function processFrame(dt) {
+  const r = roiPx(), sc = Math.min(1, MAXP / Math.max(r.w, r.h));
+  const w = Math.max(8, Math.round(r.w * sc)), h = Math.max(8, Math.round(r.h * sc)), N = w * h;
+  if (pc.width !== w || pc.height !== h) { pc.width = w; pc.height = h; }
+  if (P.w !== w || P.h !== h) { resetProc(); P.w = w; P.h = h; }
+  pctx.drawImage(vid, r.x, r.y, r.w, r.h, 0, 0, w, h);
+  const d = pctx.getImageData(0, 0, w, h).data;
+  const g = new Float32Array(N), skin = new Uint8Array(N);
+  for (let i = 0, j = 0; i < N; i++, j += 4) {
+    const R = d[j], G = d[j + 1], B = d[j + 2], Y = .299 * R + .587 * G + .114 * B;
+    g[i] = Y;
+    const cr = (R - Y) * .713 + 128, cb = (B - Y) * .564 + 128;
+    skin[i] = Y > 40 && cr >= 135 && cr <= 180 && cb >= 85 && cb <= 135 ? 1 : 0;
+  }
+  const gb = blur3(g, w, h);
+  if (!P.prev) { P.prev = gb; P.stable = gb.slice(); P.still = new Float32Array(N); P.ref = inkMask(P.stable, w, h); return 0; }
+  const mv = new Uint8Array(N), thr = S.motionThr;
+  for (let i = 0; i < N; i++) mv[i] = Math.abs(gb[i] - P.prev[i]) > thr ? 1 : 0;
+  const mvd = dilate(mv, w, h, 2);
+  let cnt = 0; for (let i = 0; i < N; i++) cnt += mvd[i];
+  const ratio = cnt / N;
+  if (ratio >= .002 && ratio <= .5) P.write += dt;     // 너무 크면 흔들림/조명 변화로 보고 제외
+  const sk = dilate(skin, w, h, 3), st = P.still, stab = P.stable, settle = S.settle;
+  for (let i = 0; i < N; i++) {
+    if (mvd[i] || sk[i]) st[i] = 0;
+    else { st[i] += dt; if (st[i] >= settle) stab[i] = gb[i]; }
+  }
+  P.prev = gb;
+  return ratio;
+}
+function checkInk() {
+  if (!P.stable) return {alarm: false, n: 0, wrote: 0};
+  const ink = inkMask(P.stable, P.w, P.h), refD = dilate(P.ref, P.w, P.h, 1);
+  let n = 0; for (let i = 0; i < ink.length; i++) if (ink[i] && !refD[i]) n++;
+  const wrote = P.write, alarm = wrote >= S.minWrite && n < S.minInk;
+  P.ref = ink; P.write = 0;
+  return {alarm, n, wrote};
+}
+
+/* ---------------- 실행 제어 ---------------- */
+let gen = 0, running = false, stream = null, startT = 0, nextCheck = 0, lastT = 0, lastFrameT = 0;
+let frames = 0, fps = 0, fpsT = 0, fpsN = 0, checks = 0, alarms = 0, alarmOn = false, motion = 0, lastResult = '-';
+
+async function start() {
+  if (touched) { ensureAudio(); if (S.sound === 'custom' && !customBuf) decodeCustom(); }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    log('이 브라우저에서는 카메라를 쓸 수 없습니다. https 주소에서 크롬으로 열어 주세요.', 'error'); return;
+  }
+  setStatus('warn', '… 카메라 연결 중', '허용 창을 확인하세요');
+  const slow = setTimeout(() => { if (!stream) hint('카메라 허용 창이 안 보이면 [▶ 시작]을 한 번 눌러 주세요.', true); }, 4000);
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: false,
+      video: {facingMode: {ideal: S.cam}, width: {ideal: 1280}, height: {ideal: 720}}});
+  } catch (e) {
+    clearTimeout(slow); setStatus('', '■ 정지됨', '카메라 권한 필요');
+    log(e.name === 'NotAllowedError' ? '카메라 권한이 거부되었습니다. 주소창 왼쪽 아이콘 → 권한에서 카메라를 허용하세요.'
+      : `카메라를 열 수 없습니다 (${e.name})`, 'error');
+    return;
+  }
+  clearTimeout(slow); hint('');
+  vid.srcObject = stream;
+  try { await vid.play(); } catch (e) {}
+  $('ph').hidden = true;
+  running = true; resetProc(); alarmOn = false;
+  const now = performance.now() / 1000;
+  startT = now; lastT = now; nextCheck = now + S.interval; lastFrameT = 0;
+  frames = 0; fpsT = now; fpsN = 0;
+  $('bStart').textContent = '■ 정지'; $('bStart').classList.add('stop');
+  log(`감시 시작 (점검 주기 ${S.interval}초)`);
+  lockWake();
+  loop(++gen);
+}
+function stop(msg = '감시 정지') {
+  running = false; gen++; unlockWake();
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; vid.srcObject = null; $('ph').hidden = false;
+  $('bStart').textContent = '▶ 시작'; $('bStart').classList.remove('stop');
+  alarmOn = false; log(msg);
+}
+function loop(g) {
+  if (!running || g !== gen) return;
+  const now = performance.now() / 1000;
+  if (vid.readyState >= 2 && vid.videoWidth) {
+    const dt = Math.min(now - lastT, .5); lastT = now;
+    try { motion = processFrame(dt); } catch (e) { log('영상 처리 오류: ' + e.message, 'error'); }
+    frames++; fpsN++; lastFrameT = now;
+    if (now - fpsT >= 1) { fps = fpsN / (now - fpsT); fpsT = now; fpsN = 0; }
+    if (now >= nextCheck) {
+      const r = checkInk(); checks++; nextCheck = now + S.interval;
+      if (r.alarm) {
+        alarms++; alarmOn = true;
+        lastResult = `알람! 펜 ${r.wrote.toFixed(1)}초 움직임, 새 잉크 ${r.n}px`;
+        log(`잉크 없음 감지 - 펜 ${r.wrote.toFixed(1)}초, 새 잉크 ${r.n}px`, 'alarm');
+        playAlarm(); vibrate();
+      } else if (r.wrote >= S.minWrite) {
+        alarmOn = false; lastResult = `정상 (펜 ${r.wrote.toFixed(1)}초, 새 잉크 ${r.n}px)`;
+        log(`정상 - 펜 ${r.wrote.toFixed(1)}초, 새 잉크 ${r.n}px`, 'ok');
+      } else { alarmOn = false; lastResult = '펜 움직임 없음'; }
+    }
+  }
+  drawOverlay();
+  (vid.requestVideoFrameCallback && !document.hidden) ? vid.requestVideoFrameCallback(() => loop(g)) : setTimeout(() => loop(g), 40);
+}
+
+/* ---------------- 화면 그리기 ---------------- */
+function setStatus(cls, text, sub) {
+  const st = $('st'); st.className = cls; $('stText').textContent = text; $('stSub').textContent = sub;
+}
+let maskCanvas = document.createElement('canvas'), showMask = false;
+function drawOverlay() {
+  const W = ov.clientWidth, H = ov.clientHeight, dpr = devicePixelRatio || 1;
+  if (ov.width !== Math.round(W * dpr)) { ov.width = Math.round(W * dpr); ov.height = Math.round(H * dpr); }
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, W, H);
+  if (!vid.videoWidth) return;
+  const sx = W / vid.videoWidth, sy = H / vid.videoHeight, r = roiPx();
+  if (showMask && P.stable) {
+    const ink = inkMask(P.stable, P.w, P.h);
+    maskCanvas.width = P.w; maskCanvas.height = P.h;
+    const mc = maskCanvas.getContext('2d'), im = mc.createImageData(P.w, P.h);
+    for (let i = 0; i < ink.length; i++) if (ink[i]) { im.data[i * 4] = 255; im.data[i * 4 + 1] = 30; im.data[i * 4 + 2] = 30; im.data[i * 4 + 3] = 230; }
+    mc.putImageData(im, 0, 0);
+    octx.imageSmoothingEnabled = false;
+    octx.drawImage(maskCanvas, r.x * sx, r.y * sy, r.w * sx, r.h * sy);
+  }
+  octx.strokeStyle = '#2f9bff'; octx.lineWidth = 3; octx.strokeRect(r.x * sx + 1.5, r.y * sy + 1.5, r.w * sx - 3, r.h * sy - 3);
+  if (drag) { octx.setLineDash([6, 4]); octx.strokeStyle = '#ffd000';
+    octx.strokeRect(drag.x0, drag.y0, drag.x1 - drag.x0, drag.y1 - drag.y0); octx.setLineDash([]); }
+  if (alarmOn && Math.floor(performance.now() / 300) % 2 === 0) { octx.fillStyle = 'rgba(214,40,40,.35)'; octx.fillRect(0, 0, W, H); }
+}
+const fmtUp = s => [s / 3600 | 0, (s % 3600) / 60 | 0, s % 60 | 0].map(n => String(n).padStart(2, '0')).join(':');
+function tick() {
+  const now = performance.now() / 1000, blink = Math.floor(now * 3) % 2 === 0;
+  if (!running) {
+    if (!$('st').className.includes('warn')) setStatus('', '■ 정지됨', '[시작]을 누르세요');
+    ['sUp', 'sFps', 'sNext', 'sPen'].forEach(id => $(id).textContent = '-');
+    $('bar').firstElementChild.style.width = '0';
+  } else {
+    const stale = lastFrameT && now - lastFrameT > 2;
+    if (!lastFrameT) setStatus('warn', '… 카메라 연결 중', '');
+    else if (stale) setStatus('warn', '▲ 카메라 응답 없음', '화면을 켜 두세요');
+    else if (alarmOn) setStatus('alarm' + (blink ? '' : ' blink'), '! 잉크 없음 — 알람', `알람 ${alarms}회`);
+    else setStatus('run', `${frames % 10 < 5 ? '●' : '○'} 실행 중 (감시 중)`, `다음 점검 ${Math.max(0, nextCheck - now).toFixed(0)}초`);
+    $('sUp').textContent = fmtUp(now - startT);
+    $('sFps').textContent = `${fps.toFixed(1)} · ${frames.toLocaleString()}`;
+    const remain = Math.max(0, nextCheck - now);
+    $('sNext').textContent = `${remain.toFixed(1)}초 / ${S.interval}초`;
+    $('sPen').textContent = `${P.write.toFixed(1)}초`;
+    $('bar').firstElementChild.style.width = `${100 * (1 - remain / S.interval)}%`;
+  }
+  $('sChk').textContent = checks; $('sAlm').textContent = alarms;
+  $('res').textContent = '마지막 점검 결과: ' + lastResult; $('res').className = alarmOn ? 'bad' : '';
+  $('cam').classList.toggle('alarm', running && alarmOn && blink);
+  if (!running) drawOverlay();
+}
+setInterval(tick, 150);
+
+/* ---------------- 종이 영역 선택 (터치/마우스 드래그) ---------------- */
+let selecting = false, drag = null;
+const pt = e => { const b = ov.getBoundingClientRect(); return {x: e.clientX - b.left, y: e.clientY - b.top}; };
+ov.addEventListener('pointerdown', e => { if (!selecting) return; const p = pt(e); drag = {x0: p.x, y0: p.y, x1: p.x, y1: p.y}; ov.setPointerCapture(e.pointerId); });
+ov.addEventListener('pointermove', e => { if (!drag) return; const p = pt(e); drag.x1 = p.x; drag.y1 = p.y; drawOverlay(); });
+ov.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const W = ov.clientWidth, H = ov.clientHeight;
+  const x0 = Math.max(0, Math.min(drag.x0, drag.x1)) / W, x1 = Math.min(W, Math.max(drag.x0, drag.x1)) / W;
+  const y0 = Math.max(0, Math.min(drag.y0, drag.y1)) / H, y1 = Math.min(H, Math.max(drag.y0, drag.y1)) / H;
+  drag = null; selecting = false;
+  if (x1 - x0 < .08 || y1 - y0 < .08) { hint('영역이 너무 작습니다. 다시 시도하세요.'); return; }
+  S.roi = {x: x0, y: y0, w: x1 - x0, h: y1 - y0}; save(); resetProc(); nextCheck = performance.now() / 1000 + S.interval;
+  hint('종이 영역이 지정되었습니다.'); log('종이 영역을 새로 지정했습니다.');
+});
+function hint(t, on = false) { $('hint').textContent = t; $('hint').className = on ? 'on' : ''; }
+
+/* ---------------- 버튼 · 설정 ---------------- */
+$('bStart').addEventListener('click', () => running ? stop() : start());
+$('bRoi').addEventListener('click', () => {
+  if (!running) { hint('먼저 [시작]을 눌러 카메라를 켜세요.'); return; }
+  selecting = true; hint('화면에서 종이 영역을 손가락으로 드래그하세요.', true);
+});
+$('bFull').addEventListener('click', () => { S.roi = null; save(); resetProc(); hint('전체 화면을 감시합니다.'); });
+$('bReset').addEventListener('click', () => { resetProc(); alarmOn = false; nextCheck = performance.now() / 1000 + S.interval; log('잉크 기준을 초기화했습니다.'); });
+$('bMask').addEventListener('click', e => { showMask = !showMask; e.currentTarget.setAttribute('aria-pressed', showMask); });
+$('bTest').addEventListener('click', () => { const was = S.soundOn; S.soundOn = true; playingUntil = 0; playAlarm(); S.soundOn = was; vibrate(); });
+
+const NUMS = {iInt: ['interval', 1, 3600], iWrite: ['minWrite', .5, 60], iInk: ['minInk', 1, 5000], iRep: ['repeat', 1, 10]};
+function applyNum(id, val) {
+  const [k, lo, hi] = NUMS[id]; let v = parseFloat(val);
+  if (!isFinite(v)) v = S[k];
+  v = Math.min(hi, Math.max(lo, v)); if (k !== 'minWrite') v = Math.round(v);
+  const changed = v !== S[k]; S[k] = v; $(id).value = v; save();
+  if (k === 'interval' && changed) { nextCheck = performance.now() / 1000 + v; log(`점검 주기를 ${v}초로 변경`); }
+}
+for (const id in NUMS) { $(id).value = S[NUMS[id][0]]; $(id).addEventListener('change', e => applyNum(id, e.target.value)); }
+document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+  const [id, st] = b.dataset.step.split(':'); applyNum(id, (parseFloat($(id).value) || 0) + parseFloat(st));
+}));
+const bindRange = (id, k, out, fmt) => { const el = $(id); el.value = S[k]; $(out).textContent = fmt(S[k]);
+  el.addEventListener('input', () => { S[k] = +el.value; $(out).textContent = fmt(S[k]); });
+  el.addEventListener('change', () => { save(); if (k === 'volume') { playingUntil = 0; playAlarm(1); } }); };
+bindRange('iVol', 'volume', 'oVol', v => v + '%');
+bindRange('iContrast', 'contrast', 'oContrast', v => String(v));
+const bindCheck = (id, k, fn) => { $(id).checked = S[k]; $(id).addEventListener('change', e => { S[k] = e.target.checked; save(); fn && fn(); }); };
+bindCheck('iSoundOn', 'soundOn'); bindCheck('iVib', 'vib'); bindCheck('iAuto', 'autoStart');
+bindCheck('iWake', 'wake', () => S.wake ? lockWake() : unlockWake());
+$('iSound').value = S.sound;
+$('iSound').addEventListener('change', async e => {
+  S.sound = e.target.value; save();
+  if (S.sound === 'custom' && !customRaw) { $('iFile').click(); return; }
+  if (S.sound === 'custom') await decodeCustom();
+  playingUntil = 0; playAlarm(1);
+});
+$('iCam').value = S.cam;
+$('iCam').addEventListener('change', e => { S.cam = e.target.value; save(); if (running) { stop('카메라 변경'); start(); } });
+
+document.addEventListener('visibilitychange', () => {
+  if (!running) return;
+  if (document.hidden) log('화면이 꺼지거나 다른 앱으로 이동해 감시가 멈췄습니다.', 'error');
+  else { log('화면으로 돌아와 감시를 다시 시작합니다.'); lastT = performance.now() / 1000; lockWake(); loop(++gen); }
+});
+if (!window.isSecureContext) hint('카메라를 쓰려면 https 주소로 열어야 합니다.', true);
+
+/* 소리·진동은 화면을 한 번 터치해야 켜짐 (브라우저 규칙) */
+let touched = false;
+const audioOk = () => touched && AC && AC.state === 'running';
+function unlockAudio() {
+  touched = true;
+  if (!ensureAudio()) return;
+  AC.resume().then(() => { $('unlock').classList.toggle('on', !audioOk()); }).catch(() => {});
+  if (S.sound === 'custom' && customRaw && !customBuf) decodeCustom();
+  $('unlock').classList.toggle('on', !audioOk());
+}
+document.addEventListener('pointerdown', unlockAudio, true);
+document.addEventListener('keydown', unlockAudio, true);
+$('unlock').addEventListener('click', () => { unlockAudio(); hint('알람 소리·진동이 켜졌습니다.'); });
+setInterval(() => $('unlock').classList.toggle('on', !audioOk() && (S.soundOn || S.vib)), 500);
+
+/* 버전·브라우저 표시 (문제 확인용) */
+const UA = navigator.userAgent;
+const browserName = /PenInkAlarmApp/.test(UA) ? '설치한 앱' : /KAKAOTALK/i.test(UA) ? '카카오톡 앱 안의 브라우저' : /SamsungBrowser/i.test(UA) ? '삼성 인터넷'
+  : /NAVER/i.test(UA) ? '네이버 앱 안의 브라우저' : /; wv\)/.test(UA) ? '앱 안의 브라우저' : /Chrome\//.test(UA) ? '크롬' : '기타 브라우저';
+$('ver').textContent = `웹앱 버전 ${VERSION} · ${browserName}`;
+log(`웹앱 버전 ${VERSION} · ${browserName}에서 열림`);
+
+/* 열자마자 자동 시작 */
+if (APP) unlockAudio();                            // 앱에서는 터치 없이 소리 사용 가능
+if (S.autoStart && window.isSecureContext) {
+  if (!window.__notChrome) start();
+  else setTimeout(() => {               // 크롬으로 못 넘어가고 남아 있으면 여기서라도 카메라 시도
+    if (document.visibilityState === 'visible' && !running) {
+      log('크롬으로 넘어가지 못해 현재 브라우저에서 카메라를 시도합니다.', 'error'); start();
+    }
+  }, 2500);
+} else if (!S.autoStart) hint('[▶ 시작]을 누르면 카메라 허용 창이 뜹니다.');
+}
+</script>
+</body>
+</html>
