@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주가 도달 알림</title>
+<meta name="claude:search" content="휴대폰에서 쓰는 주가 목표가 도달 알림 도구입니다. 국내·미국 주식과 ETF를 검색 목록(한 번에 30개)에서 고르고 현재가, 목표가, 알람 주기, 매수단가를 입력하면 목표가 도달 여부와 수수료·세금을 뺀 실제 손익과 수익률을 보여 줍니다. 현재가와 매수가, 목표가를 한 줄 눈금 위에 표시하는 계기판 모양입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e1f22);--ink:light-dark(#111,#eee);--mute:light-dark(#666,#9a9ca0);--line:light-dark(#cfd1d4,#33353a);--acc:#ff4f00;--up:light-dark(#d61f1f,#ff6b6b);--dn:light-dark(#1f5fd6,#6ea2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--ink);background:transparent;padding:0 14px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header h1{font-size:32px;line-height:1.05;margin:4px 0 2px;font-weight:700}
+header p{margin:0;color:var(--mute);font-size:14px}
+.gauge{background:#111;color:#eee;border-radius:14px;padding:16px;margin:14px 0}
+.read{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.read b{font-size:40px;line-height:1;font-weight:700;letter-spacing:-.5px}
+.read span{color:#aaa;font-size:14px}
+.scale{position:relative;height:56px;margin:18px 4px 4px;border-bottom:2px solid #555}
+.scale i{position:absolute;bottom:-2px;width:2px;transform:translateX(-1px)}
+.scale i em{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-style:normal;font-size:12px;white-space:nowrap;padding-bottom:2px}
+.tk{height:8px;background:#555}
+#mCur{height:44px;background:var(--acc)} #mCur em{color:var(--acc);font-weight:700}
+#mTgt{height:30px;background:#fff} #mBuy{height:18px;background:#8a8d93}
+#mBuy em,#mTgt em{color:#ccc}
+.state{margin-top:12px;font-size:15px;color:#ccc}
+.state.hit{color:var(--acc);font-weight:700}
+</style>
+<header>
+  <h1>주가 도달 알림</h1>
+  <p id="sub">DB하이텍 (000990)</p>
+</header>
+<section class="gauge" aria-label="현재가와 목표가">
+  <div class="read"><b id="rCur">–</b><span id="rTgt">목표 –</span></div>
+  <div class="scale" id="scale"></div>
+  <div class="state" id="state">현재주가를 입력하세요</div>
+</section>
+
+<style>
+.box{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+.box h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:500}
+.row{display:grid;grid-template-columns:7.2em minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0}
+.row label{font-size:14px;color:var(--mute)}
+.pair{display:flex;gap:6px;align-items:center}
+.code{width:6.5em;flex:none;text-align:center}
+.paren{color:var(--mute)}
+.time{font-size:13px;color:var(--mute);white-space:nowrap}
+.time.bad{color:var(--up)}
+.sw{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:15px}
+.sw label{display:flex;align-items:center;gap:8px;min-height:44px}
+.sw input{width:22px;min-height:22px;accent-color:var(--acc)}
+.pnl{font-weight:700;white-space:nowrap;font-size:15px}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.small{font-size:13px;color:var(--mute);margin:6px 0 0}
+a{color:var(--acc)}
+select.unit{width:4.6em}
+[hidden]{display:none!important}
+.near{grid-column:2/-1;display:flex;gap:6px;align-items:center;justify-content:flex-start}
+.near>input{flex:none;width:5.6em;padding:9px 8px}
+.rad{display:flex;flex:none}
+.rad label{display:flex;align-items:center;gap:4px;width:3.8em;min-height:44px;font-size:15px;cursor:pointer;white-space:nowrap}
+.rad input{width:20px;min-height:20px;margin:0;accent-color:var(--acc)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 10px}
+.seg button{border:0;border-radius:0;min-height:40px;font-size:15px;background:var(--card);color:var(--mute)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-checked=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.pick{display:flex;min-width:0}
+.pick input{border-radius:8px 0 0 8px;font-size:15px;padding:9px 6px 9px 10px}
+.pick button{border-radius:0 8px 8px 0;border:1px solid var(--line);border-left:0;background:var(--card);padding:0 10px;font-size:13px;min-width:40px}
+#nlist{border:1px solid var(--line);border-radius:10px;max-height:calc(30 * 34px + 2px);overflow-y:auto;margin:6px 0 8px;background:var(--card);overscroll-behavior:contain}
+#nlist .gh{position:sticky;top:0;background:var(--bg);color:var(--mute);font-size:12px;padding:4px 10px}
+#nlist button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:34px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 10px;text-align:left;font-size:15px;background:none}
+#nlist button:hover,#nlist button:focus-visible{background:light-dark(#fff1ea,#2a2019)}
+#nlist button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nlist button small{color:var(--mute);flex:none;font-size:13px}
+#nlist .cnt{font-size:12px;color:var(--mute);padding:6px 10px}
+.row.nm{grid-template-columns:auto minmax(0,1fr);row-gap:6px;align-items:center}
+.row.nm label{grid-row:1;grid-column:1}
+.row.nm .pair{grid-row:1;grid-column:2;justify-self:start}
+.row.nm .pick{grid-row:2;grid-column:1/-1}
+
+.row.nm .code{width:5.4em;padding:4px 2px;min-height:38px}
+</style>
+<section class="box">
+  <h2>종목 정보</h2>
+  <div class="seg" role="radiogroup" aria-label="시장 선택">
+    <button type="button" data-m="all" role="radio">전체</button><button type="button" data-m="kr" role="radio">국내</button><button type="button" data-m="us" role="radio">해외</button>
+  </div>
+  <div class="row nm"><label for="name">종목명</label>
+    <div class="pick"><input id="name" autocomplete="off" placeholder="종목명·코드 검색" aria-controls="nlist"><button id="nameBtn" type="button" aria-label="종목 목록 열기">▼</button></div>
+    <div class="pair"><span class="paren">(</span><input id="code" class="code" maxlength="10" autocapitalize="characters"><span class="paren">)</span></div>
+  </div>
+  <div id="nlist" role="listbox" hidden></div>
+  <div class="row" id="newRow" hidden><label for="newName">새 종목명</label>
+    <input id="newName" placeholder="종목명 입력"><button id="addBtn" type="button">추가</button></div>
+  <div class="row"><label for="cur" id="lCur">현재주가(원)</label>
+    <input id="cur" inputmode="decimal"><span class="time" id="ftime">최종 조회: --:--:--</span></div>
+  <p class="small">현재가는 직접 입력합니다. <a id="naver" href="https://m.stock.naver.com/domestic/stock/000990/total">네이버 증권에서 시세 보기</a></p>
+</section>
+
+<section class="box">
+  <h2>알람 설정</h2>
+  <div class="row"><label for="tgt" id="lTgt">알람 대상 주가</label>
+    <div class="near"><input id="tgt" inputmode="decimal"><div class="rad" role="radiogroup" aria-label="조건"><label><input type="radio" name="cond" value="이상">이상</label><label><input type="radio" name="cond" value="이하">이하</label></div></div></div>
+  <div class="row"><label for="iv">알람 주기</label>
+    <div class="near"><input id="iv" type="number" min="1" inputmode="numeric"><div class="rad" role="radiogroup" aria-label="단위"><label><input type="radio" name="unit" value="초">초</label><label><input type="radio" name="unit" value="분">분</label></div></div></div>
+  <div class="sw">
+    <label><input type="checkbox" id="on"> 알람 On</label>
+    <label><input type="checkbox" id="rep"> 도달 후 반복 알림</label>
+  </div>
+</section>
+
+<section class="box">
+  <h2>매수 정보</h2>
+  <div class="row"><label for="buy" id="lBuy">매수단가</label>
+    <input id="buy" inputmode="decimal"><span class="pnl" id="pnl">–</span></div>
+  <div class="row"><label for="qty">보유수량(주)</label><input id="qty" inputmode="numeric"><span></span></div>
+  <div class="row"><label for="fee">수수료율(%)</label><input id="fee" inputmode="decimal"><span></span></div>
+  <div class="row"><label for="tax" id="lTax">거래세율(%)</label><input id="tax" inputmode="decimal"><span></span></div>
+  <p class="small" id="detail"></p>
+  <p class="small">키움증권 온라인 기본 수수료 0.015%(매수·매도 각각), 2026년 코스피 거래세 0.20%(매도 시) 기준. 국내 ETF는 거래세 면제(0%). 해외(미국)는 수수료 0.25%, 매도 시 SEC Fee 0.00206%, 달러 기준(환율·양도세 제외). 우대 수수료 계좌는 수수료율을 바꾸세요.</p>
+</section>
+
+<style>
+#alarm{position:fixed;inset:auto 12px 12px;max-width:536px;margin:0 auto;background:var(--acc);color:#fff;border-radius:14px;padding:16px;box-shadow:0 8px 30px #0006;z-index:9}
+#alarm b{display:block;font-size:20px;margin-bottom:4px}
+#alarm button{border-color:#fff;color:#fff;margin-top:10px;width:100%}
+</style>
+<div id="alarm" role="alert" hidden><b id="aT"></b><div id="aB"></div><button id="aOk" type="button">확인</button></div>
+<p class="small" id="status" aria-live="polite"></p>
+
+</main>
+<script>
+{
+const GROUPS=[
+  ["국내 주식",{"DB하이텍":"000990","삼성전자":"005930","SK하이닉스":"000660","한미반도체":"042700","LG에너지솔루션":"373220","현대차":"005380","기아":"000270","NAVER":"035420","카카오":"035720","셀트리온":"068270"}],
+  ["국내 ETF",{"KODEX 200":"069500","KODEX 레버리지":"122630","KODEX 200선물인버스2X":"252670","KODEX 코스닥150레버리지":"233740","KODEX 반도체":"091160","TIGER 미국S&P500":"360750","TIGER 미국나스닥100":"133690","TIGER 미국배당다우존스":"458730"}],
+  ["해외(미국) 주식",{"애플":"AAPL.O","엔비디아":"NVDA.O","테슬라":"TSLA.O","마이크로소프트":"MSFT.O","아마존":"AMZN.O","알파벳A":"GOOGL.O","메타":"META.O","브로드컴":"AVGO.O","팔란티어":"PLTR.O","TSMC(ADR)":"TSM.N","코카콜라":"KO.N"}],
+  ["해외(미국) ETF",{"SPY (S&P500)":"SPY","VOO (S&P500)":"VOO","QQQ (나스닥100)":"QQQ.O","TQQQ (나스닥 3배)":"TQQQ.O","SQQQ (나스닥 인버스3배)":"SQQQ.O","SOXL (반도체 3배)":"SOXL","SOXX (반도체)":"SOXX.O","SCHD (배당)":"SCHD","TSLL (테슬라 2배)":"TSLL.O"}]];
+const PRESET=Object.assign({},...GROUPS.map(g=>g[1]));
+const RATES={kr:{fee:0.015,tax:0.20},etf:{fee:0.015,tax:0},us:{fee:0.25,tax:0.00206}};
+const BRANDS=/^(KODEX|TIGER|ACE|RISE|SOL|KIWOOM|HANARO|PLUS|ARIRANG|KBSTAR|KOSEF|TIMEFOLIO|WOORI|1Q|BNK|마이다스|에셋플러스|TRUSTON)/i;
+const ov=c=>!/^\d[0-9A-Za-z]{5}$/.test(String(c||"").trim());
+const mkt=(n,c)=>ov(c)?"us":BRANDS.test(String(n).trim())?"etf":"kr";
+const DEF={name:"DB하이텍",code:"000990",cur:0,tgt:76400,cond:"이상",iv:30,unit:"초",on:true,rep:false,buy:0,qty:0,fee:0.015,tax:0.20,mine:{},ftime:"",mf:"all"};
+const KEY="stockAlarm.v1";
+let cfg={...DEF};
+try{cfg={...DEF,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch(e){}
+const $=id=>document.getElementById(id);
+const num=s=>{const n=parseFloat(String(s).replace(/[^\d.\-]/g,""));return isFinite(n)?n:0};
+const won=(n,sg)=>{const o=ov(cfg.code),a=Math.abs(n),s=n<0?"-":(sg?"+":"");
+  return o?s+"$"+a.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):s+Math.round(a).toLocaleString("ko-KR")+"원"};
+const fmt=n=>!n?"":ov(cfg.code)?n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):Math.round(n).toLocaleString("ko-KR");
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}};
+const list=()=>({...PRESET,...cfg.mine});
+let timer=null,alerted=false,audio=null;
+
+const LIST_ROWS=30;
+function fillNames(){$("name").value=cfg.name}
+function renderList(q){
+  q=(q||"").trim().toLowerCase();
+  const box=$("nlist");box.textContent="";
+  const mf=cfg.mf||"all";
+  const groups=[...GROUPS,["내 종목",Object.fromEntries(Object.entries(cfg.mine).filter(([n])=>!(n in PRESET)))]]
+    .filter(([label])=>mf==="all"||label==="내 종목"||(mf==="us")===label.startsWith("해외"));
+  let total=0;
+  for(const [label,obj] of groups){
+    const hits=Object.entries(obj).filter(([n,c])=>(mf==="all"||(mf==="us")===ov(c))&&(!q||n.toLowerCase().includes(q)||c.toLowerCase().includes(q)));
+    if(!hits.length)continue;
+    const h=document.createElement("div");h.className="gh";h.textContent=`${label} (${hits.length})`;box.append(h);
+    for(const [n,c] of hits){const b=document.createElement("button");b.type="button";b.setAttribute("role","option");b.dataset.n=n;
+      const a=document.createElement("span");a.textContent=n;const k=document.createElement("small");k.textContent=c;b.append(a,k);box.append(b);total++}
+  }
+  if(!total){const d=document.createElement("div");d.className="cnt";d.textContent="검색 결과가 없습니다.";box.append(d)}
+  const nb=document.createElement("button");nb.type="button";nb.dataset.n="__new";nb.textContent="＋ 목록에 없는 종목 직접 입력…";box.append(nb);
+  box.hidden=false;box.scrollTop=0;
+}
+function closeList(){$("nlist").hidden=true}
+function paintSeg(){document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.m===(cfg.mf||"all"))))}
+function choose(v){
+  closeList();
+  if(v==="__new"){$("newRow").hidden=false;$("newName").value=$("name").value===cfg.name?"":$("name").value;$("name").value=cfg.name;$("newName").focus();return}
+  $("newRow").hidden=true;const was=ov(cfg.code);cfg.name=v;cfg.code=list()[v]||cfg.code;cfg.cur=0;cfg.ftime="";alerted=false;
+  {const m=RATES[mkt(cfg.name,cfg.code)];cfg.fee=m.fee;cfg.tax=m.tax}
+  if(ov(cfg.code)!==was){cfg.tgt=0;cfg.buy=0}
+  toForm();save();render();
+}
+const setRad=(n,v)=>document.querySelectorAll(`input[name=${n}]`).forEach(r=>r.checked=r.value===v);
+const getRad=(n,d)=>(document.querySelector(`input[name=${n}]:checked`)||{}).value||d;
+function toForm(){
+  fillNames();$("code").value=cfg.code;$("cur").value=fmt(cfg.cur);$("tgt").value=fmt(cfg.tgt);
+  setRad("cond",cfg.cond);$("iv").value=cfg.iv;setRad("unit",cfg.unit);$("on").checked=cfg.on;$("rep").checked=cfg.rep;
+  $("buy").value=fmt(cfg.buy);$("qty").value=cfg.qty||"";$("fee").value=cfg.fee;$("tax").value=cfg.tax;
+  $("ftime").textContent="최종 조회: "+(cfg.ftime||"--:--:--");
+}
+function fromForm(){
+  cfg.code=$("code").value.trim();cfg.tgt=num($("tgt").value);cfg.cond=getRad("cond","이상");
+  cfg.iv=Math.max(1,num($("iv").value)||30);cfg.unit=getRad("unit","초");cfg.on=$("on").checked;cfg.rep=$("rep").checked;
+  cfg.buy=num($("buy").value);cfg.qty=num($("qty").value);cfg.fee=num($("fee").value);cfg.tax=num($("tax").value);
+  cfg.cur=num($("cur").value);
+}
+function calc(){
+  const {cur,buy,fee,tax}=cfg;if(!cur||!buy)return null;
+  const q=cfg.qty>0?cfg.qty:1,ba=buy*q,ea=cur*q;
+  const o=ov(cfg.code),r2=x=>Math.round(x*100)/100;
+  const bf=o?r2(ba*fee/100):Math.floor(ba*fee/100/10)*10,sf=o?r2(ea*fee/100):Math.floor(ea*fee/100/10)*10;
+  const tx=o?(tax?Math.max(.01,Math.ceil(ea*tax)/100):0):Math.floor(ea*tax/100);
+  const cost=ba+bf,pnl=ea-sf-tx-cost;
+  return {q,ba,ea,bf,sf,tx,pnl,rate:pnl/cost*100};
+}
+const reached=()=>cfg.cur&&cfg.tgt&&(cfg.cond==="이상"?cfg.cur>=cfg.tgt:cfg.cur<=cfg.tgt);
+
+function render(){
+  $("sub").textContent=`${cfg.name} (${cfg.code})`;
+  const o=ov(cfg.code),u=o?"$":"원";
+  $("naver").href=o&&!cfg.code.includes(".")?"https://m.search.naver.com/search.naver?query="+encodeURIComponent(cfg.code+" 주가")
+    :"https://m.stock.naver.com/"+(o?"worldstock":"domestic")+"/stock/"+encodeURIComponent(cfg.code)+"/total";
+  $("lCur").textContent=`현재주가(${u})`;$("lTgt").textContent=`알람 대상 주가(${u})`;$("lBuy").textContent=`매수단가(${u})`;
+  $("lTax").textContent=o?"SEC Fee(%)":"거래세율(%)";
+  $("rCur").textContent=cfg.cur?won(cfg.cur):"–";
+  $("rTgt").textContent=cfg.tgt?`목표 ${won(cfg.tgt)} ${cfg.cond}`:"목표 –";
+  const r=calc(),p=$("pnl");
+  if(r){p.textContent=`${won(r.pnl,1)} (${r.rate>=0?"+":""}${r.rate.toFixed(2)}%)`;p.className="pnl "+(r.pnl>0?"up":r.pnl<0?"dn":"");
+    $("detail").textContent=`매수금액 ${won(r.ba)} · 평가금액 ${won(r.ea)}${cfg.qty>0?"":" (수량 미입력: 1주 기준)"} · 차감비용 ${won(r.bf+r.sf+r.tx)} (수수료 ${won(r.bf+r.sf)} + ${ov(cfg.code)?"SEC Fee":"거래세"} ${won(r.tx)})`}
+  else{p.textContent="–";p.className="pnl";$("detail").textContent="매수단가와 현재가를 입력하면 실제 손익이 계산됩니다."}
+  // 눈금
+  const pts=[["mBuy","매수",cfg.buy],["mTgt","목표",cfg.tgt],["mCur","현재",cfg.cur]].filter(x=>x[2]>0);
+  const sc=$("scale");sc.textContent="";
+  if(pts.length){
+    const v=pts.map(x=>x[2]),lo=Math.min(...v),hi=Math.max(...v),pad=Math.max((hi-lo)*.15,hi*.02),a=lo-pad,b=hi+pad;
+    for(let k=0;k<=10;k++){const t=document.createElement("i");t.className="tk";t.style.left=k*10+"%";sc.append(t)}
+    for(const [id,lab,val] of pts){const m=document.createElement("i");m.id=id;m.style.left=((val-a)/(b-a)*100)+"%";
+      const e=document.createElement("em");e.textContent=`${lab} ${fmt(val)}`;m.append(e);sc.append(m)}
+  }
+  const st=$("state");
+  if(!cfg.cur){st.textContent="현재주가를 입력하세요";st.className="state"}
+  else if(reached()){st.textContent="목표가 도달!";st.className="state hit"}
+  else{const d=cfg.tgt-cfg.cur;st.textContent=`목표까지 ${won(d,1)} (${(d/cfg.cur*100).toFixed(2)}%)`;st.className="state"}
+}
+
+function beep(){
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+    [0,.35,.7].forEach(t=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=1000;o.connect(g);g.connect(audio.destination);
+      g.gain.setValueAtTime(.25,audio.currentTime+t);g.gain.setValueAtTime(0,audio.currentTime+t+.25);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.3)})}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}
+}
+function alarm(){
+  const r=calc();
+  $("aT").textContent=`${cfg.name}(${cfg.code}) 목표가 도달!`;
+  $("aB").textContent=`현재가 ${won(cfg.cur)} / 목표가 ${won(cfg.tgt)} ${cfg.cond}`+(r?` · 실제 손익 ${won(r.pnl,1)} (${r.rate>=0?"+":""}${r.rate.toFixed(2)}%)`:"");
+  $("alarm").hidden=false;beep();
+}
+function check(){
+  const hit=reached();
+  if(cfg.on&&hit&&(!alerted||cfg.rep)){alerted=true;alarm()}else if(!hit)alerted=false;
+  const t=new Date().toTimeString().slice(0,8);
+  $("status").textContent=`[${t}] 확인 · 알람 ${cfg.on?"On":"Off"}, ${cfg.iv}${cfg.unit}마다`;
+}
+function schedule(){
+  clearInterval(timer);timer=null;
+  if(cfg.on)timer=setInterval(check,Math.max(5,cfg.iv*(cfg.unit==="분"?60:1))*1000);
+}
+function update(e){
+  const prevT=cfg.tgt,prevC=cfg.cond,prevCur=cfg.cur;
+  fromForm();
+  if(e&&e.target.id==="cur"&&cfg.cur!==prevCur){cfg.ftime=new Date().toTimeString().slice(0,8);$("ftime").textContent="최종 조회: "+cfg.ftime}
+  if(cfg.tgt!==prevT||cfg.cond!==prevC)alerted=false;
+  save();render();
+  if(e&&(["on","iv"].includes(e.target.id)||e.target.name==="unit")){alerted=false;schedule()}
+  if(e&&(["cur","tgt","on"].includes(e.target.id)||e.target.name==="cond"))check();
+}
+
+$("name").addEventListener("focus",()=>{$("name").select();renderList("")});
+$("name").addEventListener("input",()=>renderList($("name").value));
+$("name").addEventListener("keydown",e=>{
+  if(e.key==="Escape"){$("name").value=cfg.name;closeList()}
+  if(e.key==="Enter"){e.preventDefault();const f=$("nlist").querySelector("button[data-n]");if(f)choose(f.dataset.n)}
+});
+$("nameBtn").addEventListener("click",()=>{if($("nlist").hidden){renderList("");$("name").focus()}else{closeList();$("name").value=cfg.name}});
+document.querySelector(".seg").addEventListener("click",e=>{const b=e.target.closest("button[data-m]");if(!b)return;
+  cfg.mf=b.dataset.m;save();paintSeg();renderList($("name").value===cfg.name?"":$("name").value)});
+$("nlist").addEventListener("click",e=>{const b=e.target.closest("button[data-n]");if(b)choose(b.dataset.n)});
+document.addEventListener("pointerdown",e=>{if(!e.target.closest("#nlist,.pick,.seg")&&!$("nlist").hidden){closeList();$("name").value=cfg.name}});
+$("addBtn").addEventListener("click",()=>{
+  const n=$("newName").value.trim(),c=$("code").value.trim();
+  if(!n){$("newName").focus();return}
+  if(!/^(\d[0-9A-Za-z]{5}|[A-Za-z\-]{1,8}(\.[ONAK])?)$/.test(c)){$("status").textContent="괄호 칸에 국내 6자리 코드(예: 069500) 또는 해외 티커(예: AAPL.O, SPY)를 넣은 뒤 추가하세요.";$("code").focus();return}
+  const was=ov(cfg.code);cfg.mine[n]=c;cfg.name=n;cfg.code=c;cfg.cur=0;cfg.ftime="";$("newName").value="";
+  {const m=RATES[mkt(n,c)];cfg.fee=m.fee;cfg.tax=m.tax}
+  if(ov(c)!==was){cfg.tgt=0;cfg.buy=0}$("newRow").hidden=true;
+  toForm();save();render();
+});
+document.querySelectorAll("input,select").forEach(el=>{if(!["name","newName"].includes(el.id))el.addEventListener("input",update)});
+["cur","tgt","buy"].forEach(id=>$(id).addEventListener("blur",()=>{const n=num($(id).value);$(id).value=fmt(n)}));
+$("code").addEventListener("input",()=>{cfg.code=$("code").value.trim();render()});
+$("aOk").addEventListener("click",()=>{$("alarm").hidden=true});
+// 소리는 화면을 한 번 누른 뒤부터 재생 가능 (브라우저 정책)
+document.addEventListener("pointerdown",()=>{try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}},{once:true});
+
+toForm();paintSeg();render();schedule();check();
+}
+</script>
+</body>
+</html>
