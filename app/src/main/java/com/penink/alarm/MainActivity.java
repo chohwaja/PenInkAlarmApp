@@ -37,11 +37,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * 펜 잉크 알람 - 웹앱(assets/index.html)을 앱 안에서 실행합니다.
+ * 펜 잉크 알람 / 방문 열림 알람 - 웹앱(assets/index.html)을 앱 안에서 실행합니다.
  *  - https://appassets.androidplatform.net 주소로 열어 카메라 사용 가능
  *  - 카메라 권한은 Android 기본 허용 창으로 요청
  *  - 진동, 화면 켜짐 유지는 앱이 직접 처리 (AndroidBridge)
- *  - 실행할 때마다 GitHub Pages 의 최신 화면(pen_ink_alarm.html)을 받아 와 적용
+ *  - 실행할 때마다 GitHub Pages 의 최신 화면(pen_ink_alarm.html / door_alarm.html)을 받아 와 적용
  *    (인터넷이 안 되면 마지막으로 받은 화면, 그것도 없으면 앱에 들어 있는 화면 사용)
  */
 public class MainActivity extends Activity {
@@ -221,8 +221,8 @@ public class MainActivity extends Activity {
             webView.reload();   // 권한을 받은 뒤 다시 시작
         }
         if (!ok) {
-            Toast.makeText(this, "카메라 권한이 필요합니다.\n설정 → 애플리케이션 → 펜 잉크 알람 → 권한 → 카메라",
-                    Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "카메라 권한이 필요합니다.\n설정 → 애플리케이션 → " + getString(R.string.app_name)
+                    + " → 권한 → 카메라", Toast.LENGTH_LONG).show();
         }
     }
 

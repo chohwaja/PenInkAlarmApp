@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213d">
+<meta name="mobile-web-app-capable" content="yes">
+<title>방문 열림 알람</title>
+<meta name="description" content="휴대폰 카메라로 방문을 비춰 두면, 문이 열릴 때 알람 소리와 진동으로 알려 주는 모바일 웹앱입니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='14' y='6' width='36' height='54' rx='3' fill='%23fafaf5' stroke='%23333' stroke-width='3'/%3E%3Ccircle cx='42' cy='34' r='3' fill='%23333'/%3E%3Ccircle cx='48' cy='48' r='12' fill='%23d62828'/%3E%3Crect x='46.5' y='40' width='3' height='10' fill='%23fff'/%3E%3Crect x='46.5' y='52' width='3' height='3' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#0c1220);--card:light-dark(#ffffff,#161e30);--ink:light-dark(#14213d,#e8ecf5);--mut:light-dark(#5b6478,#9aa4ba);--line:light-dark(#d9dee8,#26304a);--acc:#2858c8;--ok:#1e9e4a;--bad:#d62828;--warn:#e08a00;--off:#6b7280}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#st{position:sticky;top:0;z-index:5;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--off);color:#fff;display:flex;align-items:center;gap:12px}
+#st b{font-size:20px;line-height:1.2;flex:1}
+#st small{font-size:13px;opacity:.9;text-align:right}
+#st.run{background:var(--ok)}#st.alarm{background:var(--bad)}#st.warn{background:var(--warn)}
+#st.alarm.blink{background:#8f1b1b}
+main{max-width:720px;margin:0 auto;padding:8px 12px 24px}
+#unlock{display:none;width:100%;min-height:44px;margin:0 0 8px;border:0;border-radius:12px;background:#ffd23f;color:#3a2a00;font-size:16px;font-weight:700;cursor:pointer;padding:10px 14px}
+#unlock.on{display:block}
+#cam{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:3/4;max-height:62vh;margin:0 auto}
+#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%}
+#cam video{object-fit:fill}
+#ov{touch-action:none}
+#hint{margin:6px 2px 0;font-size:14px;color:var(--mut)}
+#hint:empty{display:none}
+#hint.bad{color:var(--bad);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btn{flex:1 1 auto;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px}
+.btn.big{flex:1 1 100%;font-size:18px;font-weight:700;background:var(--acc);color:#fff;border:0;min-height:52px}
+.btn.big.stop{background:var(--off)}
+.btn[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+#bSilence{display:none;flex:1 1 100%;min-height:60px;font-size:20px;font-weight:800;background:var(--bad);color:#fff;border:0}
+#bSilence.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px}
+.card h2{margin:0 0 8px;font-size:17px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}
+.stats div{display:flex;flex-direction:column}
+.stats span{font-size:13px;color:var(--mut)}
+.stats strong{font-size:17px;font-variant-numeric:tabular-nums}
+#meter{position:relative;height:14px;border-radius:7px;background:var(--line);margin-top:10px;overflow:hidden}
+#meterFill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ok);transition:width .1s}
+#meterThr{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--bad)}
+.mcap{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:2px}
+.f{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.f:first-of-type{border-top:0}
+.f label{flex:1;display:flex;flex-direction:column}
+.f label small{font-size:12px;color:var(--mut)}
+.f select,.f input[type=range]{width:46%;max-width:260px}
+.f select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 8px}
+.f input[type=checkbox]{width:24px;height:24px}
+.f output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+#log{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto;font-size:14px}
+#log li{padding:5px 0;border-top:1px solid var(--line);display:flex;gap:10px}
+#log li:first-child{border-top:0}
+#log time{color:var(--mut);font-variant-numeric:tabular-nums;flex:none}
+#log li.open{color:var(--bad);font-weight:600}
+#log:empty::after{content:'아직 기록이 없습니다.';color:var(--mut)}
+details summary{cursor:pointer;font-weight:700}
+details ol{padding-left:20px;margin:8px 0 0}
+details li{margin:4px 0}
+</style>
+</head>
+<body>
+<header id="st"><b id="stText">■ 정지됨</b><small id="stSub">[감시 시작]을 누르세요</small></header>
+<main>
+<button id="unlock" type="button">♪ 화면을 한 번 터치하면 알람 소리가 켜집니다</button>
+
+<div id="cam">
+  <video id="vid" playsinline muted autoplay></video>
+  <canvas id="ov" aria-label="카메라 화면. 손가락으로 드래그해서 감시할 문 영역을 지정합니다."></canvas>
+</div>
+<p id="hint"></p>
+
+<div class="row">
+  <button class="btn" id="bSilence" type="button">🔕 알람 끄기</button>
+  <button class="btn big" id="bRun" type="button">▶ 감시 시작</button>
+</div>
+<div class="row">
+  <button class="btn" id="bRoi" type="button">문 영역 다시 지정</button>
+  <button class="btn" id="bRef" type="button">지금 모습을 '닫힘'으로</button>
+  <button class="btn" id="bMask" type="button" aria-pressed="false">변화 보기</button>
+  <button class="btn" id="bTest" type="button">알람 미리 듣기</button>
+</div>
+
+<section class="card">
+  <div class="stats">
+    <div><span>문 상태</span><strong id="sDoor">-</strong></div>
+    <div><span>변화량</span><strong id="sScore">-</strong></div>
+    <div><span>오늘 열린 횟수</span><strong id="sCount">0</strong></div>
+  </div>
+  <div id="meter" aria-hidden="true"><div id="meterFill"></div><div id="meterThr"></div></div>
+  <div class="mcap"><span>그대로</span><span>빨간 선을 넘으면 '열림'</span><span>크게 바뀜</span></div>
+</section>
+
+<section class="card">
+  <h2>설정</h2>
+  <div class="f"><label for="iThr">민감도 기준<small>낮을수록 작은 변화에도 울림</small></label><input type="range" id="iThr" min="5" max="70" step="1"><output id="oThr"></output></div>
+  <div class="f"><label for="iHold">열림 확인 시간<small>이 시간 동안 계속 바뀌어 있어야 알람</small></label>
+    <select id="iHold"><option value="0.3">0.3초 (빠르게)</option><option value="0.7">0.7초</option><option value="1.5">1.5초</option><option value="3">3초 (사람 지나감 무시)</option></select></div>
+  <div class="f"><label for="iLen">알람 길이</label>
+    <select id="iLen"><option value="3">3초</option><option value="10">10초</option><option value="30">30초</option><option value="0">[알람 끄기]를 누를 때까지</option></select></div>
+  <div class="f"><label for="iSound">알람 소리</label>
+    <select id="iSound"><option value="beep">삐삐삐</option><option value="siren">사이렌</option><option value="chime">딩동</option></select></div>
+  <div class="f"><label for="iVol">볼륨</label><input type="range" id="iVol" min="0" max="100" step="5"><output id="oVol"></output></div>
+  <div class="f"><label for="iSoundOn">알람 소리 사용</label><input type="checkbox" id="iSoundOn"></div>
+  <div class="f"><label for="iVib">진동 사용</label><input type="checkbox" id="iVib"></div>
+  <div class="f"><label for="iClose">닫힐 때도 알림<small>문이 다시 닫히면 '딩' 한 번</small></label><input type="checkbox" id="iClose"></div>
+  <div class="f"><label for="iCam">카메라</label>
+    <select id="iCam"><option value="environment">뒤 카메라</option><option value="user">앞 카메라</option></select></div>
+  <div class="f"><label for="iAuto">앱을 열면 바로 감시 시작</label><input type="checkbox" id="iAuto"></div>
+</section>
+
+<section class="card">
+  <h2>기록</h2>
+  <ul id="log"></ul>
+  <div class="row"><button class="btn" id="bClear" type="button">기록 지우기</button></div>
+</section>
+
+<section class="card">
+  <details>
+    <summary>사용 방법</summary>
+    <ol>
+      <li>휴대폰을 문이 잘 보이는 곳(선반, 거치대 등)에 <b>움직이지 않게</b> 세워 두고 충전기를 꽂으세요.</li>
+      <li>문을 닫은 상태에서 [감시 시작]을 누릅니다. 처음 2초 동안의 모습을 '닫힌 문'으로 기억합니다.</li>
+      <li>노란 상자가 감시 영역입니다. 화면을 손가락으로 드래그해서 <b>문짝과 문틀</b>을 감싸 주세요. 사람이 자주 지나가는 바닥은 빼면 좋습니다.</li>
+      <li>문이 열려 화면이 '닫힌 문'과 달라지면 알람이 울립니다. 문이 다시 닫히면 다음 열림을 기다립니다.</li>
+      <li>사람이 문 앞을 지나가기만 해도 울리면 [열림 확인 시간]을 길게 하거나 [민감도 기준]을 올리세요. 문을 조금만 열어도 울려야 하면 민감도 기준을 낮추세요.</li>
+      <li>불을 켜고 끄면 화면이 크게 바뀌어 울릴 수 있습니다. 그럴 땐 문이 닫힌 상태에서 [지금 모습을 '닫힘'으로]를 누르세요.</li>
+      <li>감시 중에는 앱을 켜 둔 채로 두세요. 화면은 자동으로 꺼지지 않게 유지됩니다.</li>
+    </ol>
+  </details>
+</section>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const APP = window.AndroidBridge || null;                  // 설치한 앱(APK)이 제공하는 기능
+const KEY = 'doorAlarm.v1';
+const DEF = {thr: 12, hold: 0.7, len: 10, sound: 'beep', vol: 80, soundOn: true, vib: true, closeChime: false,
+  cam: 'environment', autoStart: true, roi: null};
+let S = Object.assign({}, DEF);
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+let LOG = [];
+try { LOG = JSON.parse(localStorage.getItem(KEY + '.log') || '[]'); } catch (e) {}
+const saveLog = () => { try { localStorage.setItem(KEY + '.log', JSON.stringify(LOG.slice(0, 100))); } catch (e) {} };
+
+/* ---------------- 화면 표시 ---------------- */
+function setStatus(cls, text, sub) { $('st').className = cls; $('stText').textContent = text; $('stSub').textContent = sub || ''; }
+function hint(t, bad) { $('hint').textContent = t || ''; $('hint').className = bad ? 'bad' : ''; }
+const pad = n => String(n).padStart(2, '0');
+const hhmmss = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const dayKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+function addLog(kind, text) {
+  const d = new Date();
+  LOG.unshift({t: d.getTime(), kind, text}); LOG = LOG.slice(0, 100); saveLog(); renderLog();
+}
+function renderLog() {
+  $('log').innerHTML = '';
+  for (const e of LOG) {
+    const li = document.createElement('li'); li.className = e.kind;
+    const d = new Date(e.t), tm = document.createElement('time');
+    tm.textContent = (dayKey(d) === dayKey(new Date()) ? '' : `${d.getMonth() + 1}/${d.getDate()} `) + hhmmss(d);
+    li.append(tm, document.createTextNode(e.text)); $('log').append(li);
+  }
+  const today = dayKey(new Date());
+  $('sCount').textContent = LOG.filter(e => e.kind === 'open' && dayKey(new Date(e.t)) === today).length;
+}
+
+/* ---------------- 소리 · 진동 ---------------- */
+let AC = null;
+function audio() {
+  if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); }
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+  return AC;
+}
+const audioOk = () => AC && AC.state === 'running';
+function tone(freq, t0, dur, type, gainMul) {
+  const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'square'; o.frequency.setValueAtTime(freq, ac.currentTime + t0);
+  const v = (S.vol / 100) * .35 * (gainMul || 1), s = ac.currentTime + t0;
+  g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + .01);
+  g.gain.setValueAtTime(v, s + dur - .03); g.gain.linearRampToValueAtTime(0, s + dur);
+  o.connect(g).connect(ac.destination); o.start(s); o.stop(s + dur + .02);
+}
+function sweep(f0, f1, t0, dur) {
+  const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t0, v = (S.vol / 100) * .3;
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, s); o.frequency.linearRampToValueAtTime(f1, s + dur);
+  g.gain.setValueAtTime(v, s); g.gain.setValueAtTime(v, s + dur - .02); g.gain.linearRampToValueAtTime(0, s + dur);
+  o.connect(g).connect(ac.destination); o.start(s); o.stop(s + dur + .02);
+}
+// 한 번 울리는 소리(약 1초)
+function playOnce(kind) {
+  if (!S.soundOn) return;
+  if (kind === 'siren') { sweep(650, 1300, 0, .5); sweep(1300, 650, .5, .5); }
+  else if (kind === 'chime') { tone(880, 0, .45, 'sine', 1.6); tone(698, .45, .55, 'sine', 1.6); }
+  else { tone(2000, 0, .12); tone(2000, .2, .12); tone(2000, .4, .12); }
+}
+function vibrate() {
+  if (!S.vib) return;
+  if (APP) { try { APP.vibrate(); return; } catch (e) {} }
+  if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 600]);
+}
+
+let alarmTimer = null, alarmUntil = 0, alarmOn = false;
+function startAlarm() {
+  stopAlarm(true);
+  alarmOn = true; alarmUntil = S.len > 0 ? performance.now() + S.len * 1000 : Infinity;
+  $('bSilence').classList.add('on');
+  let k = 0;
+  const ring = () => {
+    if (performance.now() >= alarmUntil) { stopAlarm(); return; }
+    playOnce(S.sound); if (k % 2 === 0) vibrate();
+    $('st').classList.toggle('blink', k % 2 === 1); k++;
+  };
+  ring(); alarmTimer = setInterval(ring, 1100);
+}
+function stopAlarm(quiet) {
+  if (alarmTimer) clearInterval(alarmTimer);
+  alarmTimer = null; alarmOn = false; $('bSilence').classList.remove('on'); $('st').classList.remove('blink');
+  if (!quiet && running) showRunStatus();
+}
+
+/* ---------------- 화면 켜짐 유지 ---------------- */
+let wakeLock = null;
+async function lockWake() {
+  if (APP) { try { APP.keepScreenOn(true); } catch (e) {} return; }
+  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || !running) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+function unlockWake() {
+  if (APP) { try { APP.keepScreenOn(false); } catch (e) {} }
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && running) lockWake(); });
+
+/* ---------------- 카메라 ---------------- */
+const vid = $('vid'), ov = $('ov'), octx = ov.getContext('2d');
+const work = document.createElement('canvas'), wctx = work.getContext('2d', {willReadFrequently: true});
+let stream = null, running = false, gen = 0, loopTimer = null;
+
+async function start() {
+  if (running) return;
+  const my = ++gen;
+  setStatus('warn', '… 카메라 연결 중', '허용 창을 확인하세요');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setStatus('', '■ 정지됨', '카메라 사용 불가'); hint('이 브라우저에서는 카메라를 쓸 수 없습니다. 크롬으로 열어 주세요.', true); return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: false,
+      video: {facingMode: {ideal: S.cam}, width: {ideal: 640}, height: {ideal: 480}}});
+  } catch (e) {
+    setStatus('', '■ 정지됨', '카메라 권한 필요');
+    hint('카메라를 켜지 못했습니다: ' + (e.name === 'NotAllowedError' ? '카메라 권한을 허용해 주세요.' : e.message), true);
+    return;
+  }
+  if (my !== gen) { stream.getTracks().forEach(t => t.stop()); return; }
+  vid.srcObject = stream;
+  vid.onloadedmetadata = () => { if (vid.videoWidth) $('cam').style.aspectRatio = `${vid.videoWidth} / ${vid.videoHeight}`; draw(); };
+  try { await vid.play(); } catch (e) {}
+  running = true; resetDetector(); lockWake();
+  $('bRun').textContent = '■ 감시 멈추기'; $('bRun').classList.add('stop');
+  addLog('info', '감시 시작');
+  hint('문이 닫힌 모습을 기억하는 중입니다. 2초만 기다려 주세요.');
+  loopTimer = setInterval(tick, 100);
+}
+function stop() {
+  gen++; running = false; clearInterval(loopTimer); loopTimer = null; stopAlarm(true); unlockWake();
+  if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; vid.srcObject = null;
+  $('bRun').textContent = '▶ 감시 시작'; $('bRun').classList.remove('stop');
+  setStatus('', '■ 정지됨', '[감시 시작]을 누르세요'); $('sDoor').textContent = '-'; $('sScore').textContent = '-';
+  $('meterFill').style.width = '0'; hint('');
+  addLog('info', '감시 멈춤'); draw();
+}
+
+/* ---------------- 문 열림 감지 ----------------
+   감시 영역을 작은 흑백 그림으로 줄인 뒤, '닫힌 문' 기준 그림과 비교합니다.
+   - 밝기 중간값을 빼고 비교 → 해가 지거나 구름이 끼는 등 전체 밝기 변화는 무시
+   - 바뀐 픽셀의 비율(%)이 기준보다 큰 상태가 [열림 확인 시간] 동안 이어지면 '열림'
+   - 닫힌 동안에는 기준 그림을 아주 천천히 갱신 → 서서히 바뀌는 조명에 적응 */
+const GRID = 72;          // 감시 영역의 긴 변을 이 픽셀 수로 줄여서 비교
+const PIX_DIFF = 28;      // 한 픽셀이 '바뀌었다'고 볼 밝기 차이
+let D = null;
+function resetDetector() {
+  D = {ref: null, warm: [], state: 'learn', overT: 0, underT: 0, openAt: 0, score: 0, mask: null, w: 0, h: 0, lastT: 0, t0: performance.now()};
+}
+function roiPx() {
+  const vw = vid.videoWidth, vh = vid.videoHeight, r = S.roi || {x: .2, y: .08, w: .6, h: .84};
+  return {x: Math.round(r.x * vw), y: Math.round(r.y * vh), w: Math.max(8, Math.round(r.w * vw)), h: Math.max(8, Math.round(r.h * vh))};
+}
+function grab() {
+  const r = roiPx(), k = GRID / Math.max(r.w, r.h);
+  const w = Math.max(8, Math.round(r.w * k)), h = Math.max(8, Math.round(r.h * k));
+  if (work.width !== w || work.height !== h) { work.width = w; work.height = h; D.ref = null; D.warm = []; D.state = 'learn'; D.t0 = performance.now(); }
+  wctx.drawImage(vid, r.x, r.y, r.w, r.h, 0, 0, w, h);
+  const d = wctx.getImageData(0, 0, w, h).data, N = w * h, g = new Float32Array(N);
+  for (let i = 0; i < N; i++) g[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
+  // 3x3 평균으로 카메라 잡티 줄이기
+  const b = new Float32Array(N);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; s += g[yy * w + xx]; n++;
+    }
+    b[y * w + x] = s / n;
+  }
+  // 밝기 중간값 빼기 (평균이 아닌 중간값: 문 쪽만 어두워져도 나머지 부분은 '그대로'로 보이게)
+  const hist = new Uint32Array(256); for (let i = 0; i < N; i++) hist[Math.min(255, b[i] | 0)]++;
+  let m = 0, acc = 0; for (; m < 255; m++) { acc += hist[m]; if (acc * 2 >= N) break; }
+  for (let i = 0; i < N; i++) b[i] -= m;
+  D.w = w; D.h = h;
+  return b;
+}
+function compare(cur) {
+  const ref = D.ref, N = cur.length, mask = new Uint8Array(N);
+  let n = 0;
+  for (let i = 0; i < N; i++) if (Math.abs(cur[i] - ref[i]) > PIX_DIFF) { mask[i] = 1; n++; }
+  // 혼자 떨어진 점(잡티)은 빼기
+  const w = D.w, h = D.h; let kept = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (!mask[i]) continue;
+    let nb = 0;
+    if (x > 0 && mask[i - 1]) nb++; if (x < w - 1 && mask[i + 1]) nb++;
+    if (y > 0 && mask[i - w]) nb++; if (y < h - 1 && mask[i + w]) nb++;
+    if (nb >= 1) kept++; else mask[i] = 0;
+  }
+  D.mask = mask;
+  return 100 * kept / N;
+}
+function tick() {
+  if (!running || !vid.videoWidth) { draw(); return; }
+  const now = performance.now(), dt = D.lastT ? Math.min(.5, (now - D.lastT) / 1000) : .1; D.lastT = now;
+  const cur = grab();
+  if (D.state === 'learn') {                       // 처음 2초: 닫힌 문 모습 평균 내기
+    D.warm.push(cur);
+    if (now - D.t0 > 2000 && D.warm.length >= 5) {
+      const N = cur.length, ref = new Float32Array(N);
+      for (const f of D.warm) for (let i = 0; i < N; i++) ref[i] += f[i] / D.warm.length;
+      D.ref = ref; D.warm = []; D.state = 'closed';
+      hint(''); showRunStatus(); addLog('info', '닫힌 문 모습을 기억했습니다');
+    } else setStatus('warn', '… 준비 중', '닫힌 문 모습 기억 중');
+    draw(); return;
+  }
+  const score = compare(cur); D.score = score;
+  const over = score >= S.thr;
+  if (D.state === 'closed') {
+    D.overT = over ? D.overT + dt : 0;
+    if (!over && score < S.thr * .5) {             // 조용할 때만 천천히 적응
+      const ref = D.ref; for (let i = 0; i < ref.length; i++) ref[i] += .02 * (cur[i] - ref[i]);
+    }
+    if (D.overT >= S.hold) {
+      D.state = 'open'; D.openAt = Date.now(); D.underT = 0;
+      addLog('open', '🚪 문 열림');
+      showRunStatus(); startAlarm();
+    }
+  } else if (D.state === 'open') {
+    D.underT = !over && score < S.thr * .7 ? D.underT + dt : 0;
+    if (D.underT >= 1.5) {
+      D.state = 'closed'; D.overT = 0;
+      const sec = Math.round((Date.now() - D.openAt) / 1000);
+      addLog('close', `문 닫힘 (${sec >= 60 ? Math.floor(sec / 60) + '분 ' : ''}${sec % 60}초 동안 열림)`);
+      if (S.len === 0 && alarmOn) { /* 끌 때까지 울리는 설정이면 계속 울림 */ } else stopAlarm(true);
+      if (S.closeChime) playOnce('chime');
+      showRunStatus();
+    }
+  }
+  $('sScore').textContent = score.toFixed(0) + '%';
+  $('meterFill').style.width = Math.min(100, score) + '%';
+  $('meterFill').style.background = over ? 'var(--bad)' : 'var(--ok)';
+  draw();
+}
+function showRunStatus() {
+  if (!running) return;
+  if (D.state === 'open') {
+    setStatus('alarm', '🚪 문 열림!', hhmmss(new Date(D.openAt)) + ' 에 열림');
+    $('sDoor').textContent = '열림';
+  } else if (D.state === 'closed') {
+    setStatus('run', '● 감시 중', '문이 열리면 알람');
+    $('sDoor').textContent = '닫힘';
+  }
+}
+
+/* ---------------- 감시 영역 그리기 · 지정 ---------------- */
+let showMask = false, drag = null;
+function draw() {
+  const W = ov.clientWidth, H = ov.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (ov.width !== Math.round(W * dpr) || ov.height !== Math.round(H * dpr)) { ov.width = Math.round(W * dpr); ov.height = Math.round(H * dpr); }
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, W, H);
+  if (!vid.videoWidth) {
+    octx.fillStyle = '#bbb'; octx.font = '16px system-ui'; octx.textAlign = 'center';
+    octx.fillText('[감시 시작]을 누르면 카메라가 켜집니다', W / 2, H / 2); return;
+  }
+  const r = S.roi || {x: .2, y: .08, w: .6, h: .84};
+  let x = r.x * W, y = r.y * H, w = r.w * W, h = r.h * H;
+  if (drag) { x = Math.min(drag.x0, drag.x1); y = Math.min(drag.y0, drag.y1); w = Math.abs(drag.x1 - drag.x0); h = Math.abs(drag.y1 - drag.y0); }
+  octx.fillStyle = 'rgba(0,0,0,.35)';              // 감시 영역 밖은 어둡게
+  octx.fillRect(0, 0, W, y); octx.fillRect(0, y + h, W, H - y - h); octx.fillRect(0, y, x, h); octx.fillRect(x + w, y, W - x - w, h);
+  if (showMask && D && D.mask && !drag && D.mask.length === D.w * D.h) {
+    const im = new ImageData(D.w, D.h);
+    for (let i = 0; i < D.mask.length; i++) if (D.mask[i]) { im.data[i * 4] = 255; im.data[i * 4 + 1] = 30; im.data[i * 4 + 2] = 30; im.data[i * 4 + 3] = 170; }
+    wctx.putImageData(im, 0, 0);
+    octx.imageSmoothingEnabled = false; octx.drawImage(work, x, y, w, h);
+  }
+  const open = D && D.state === 'open';
+  octx.lineWidth = 3; octx.strokeStyle = open ? '#ff3b3b' : '#ffd000';
+  if (drag) octx.setLineDash([6, 4]);
+  octx.strokeRect(x, y, w, h); octx.setLineDash([]);
+  octx.font = 'bold 14px system-ui'; octx.textAlign = 'left';
+  const label = drag ? '감시 영역' : open ? '문 열림' : '감시 영역 (드래그로 변경)';
+  const tw = octx.measureText(label).width + 12;
+  octx.fillStyle = open ? '#ff3b3b' : '#ffd000'; octx.fillRect(x, Math.max(0, y - 22), tw, 22);
+  octx.fillStyle = '#000'; octx.fillText(label, x + 6, Math.max(16, y - 6));
+}
+const pt = e => { const b = ov.getBoundingClientRect(); return {x: Math.max(0, Math.min(b.width, e.clientX - b.left)), y: Math.max(0, Math.min(b.height, e.clientY - b.top))}; };
+ov.addEventListener('pointerdown', e => { if (!vid.videoWidth) return; const p = pt(e); drag = {x0: p.x, y0: p.y, x1: p.x, y1: p.y}; ov.setPointerCapture(e.pointerId); draw(); });
+ov.addEventListener('pointermove', e => { if (!drag) return; const p = pt(e); drag.x1 = p.x; drag.y1 = p.y; draw(); });
+ov.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const W = ov.clientWidth, H = ov.clientHeight, d = drag; drag = null;
+  const w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
+  if (w < 30 || h < 30) { hint('영역이 너무 작습니다. 문 전체를 크게 드래그해 감싸 주세요.', true); draw(); return; }
+  S.roi = {x: Math.min(d.x0, d.x1) / W, y: Math.min(d.y0, d.y1) / H, w: w / W, h: h / H}; save();
+  stopAlarm(true); if (D) { D.ref = null; D.warm = []; D.state = 'learn'; D.t0 = performance.now(); }
+  hint('새 감시 영역을 저장했습니다. 문이 닫힌 모습을 다시 기억합니다.');
+  addLog('info', '감시 영역 변경');
+});
+ov.addEventListener('pointercancel', () => { drag = null; draw(); });
+window.addEventListener('resize', draw);
+
+/* ---------------- 버튼 · 설정 ---------------- */
+$('bRun').addEventListener('click', () => { audio(); running ? stop() : start(); });
+$('bSilence').addEventListener('click', () => { stopAlarm(); hint('알람을 껐습니다. 문이 닫히면 다시 감시합니다.'); });
+$('bRef').addEventListener('click', () => {
+  if (!running || !D) { hint('먼저 [감시 시작]을 눌러 주세요.', true); return; }
+  stopAlarm(true); D.ref = null; D.warm = []; D.state = 'learn'; D.t0 = performance.now();
+  hint('지금 모습을 닫힌 문으로 다시 기억합니다. 2초만 기다려 주세요.');
+});
+$('bRoi').addEventListener('click', () => {
+  if (!running) { hint('먼저 [감시 시작]을 눌러 카메라를 켜 주세요.', true); return; }
+  hint('카메라 화면에서 손가락으로 문짝과 문틀을 감싸듯 드래그하세요.');
+  $('cam').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+});
+$('bMask').addEventListener('click', () => { showMask = !showMask; $('bMask').setAttribute('aria-pressed', showMask); draw(); });
+$('bTest').addEventListener('click', () => { audio(); playOnce(S.sound); vibrate(); });
+$('bClear').addEventListener('click', () => { LOG = []; saveLog(); renderLog(); });
+
+function bindRange(id, key, out, fmt) {
+  $(id).value = S[key]; $(out).textContent = fmt(S[key]);
+  $(id).addEventListener('input', () => { S[key] = +$(id).value; $(out).textContent = fmt(S[key]); save(); updateThr(); });
+}
+function bindSelect(id, key, num, after) {
+  $(id).value = String(S[key]);
+  $(id).addEventListener('change', () => { S[key] = num ? +$(id).value : $(id).value; save(); if (after) after(); });
+}
+function bindCheck(id, key) { $(id).checked = !!S[key]; $(id).addEventListener('change', () => { S[key] = $(id).checked; save(); }); }
+const updateThr = () => { $('meterThr').style.left = `calc(${Math.min(100, S.thr)}% - 1px)`; };
+bindRange('iThr', 'thr', 'oThr', v => v + '%');
+bindRange('iVol', 'vol', 'oVol', v => v + '%');
+bindSelect('iHold', 'hold', true);
+bindSelect('iLen', 'len', true);
+bindSelect('iSound', 'sound', false, () => { audio(); playOnce(S.sound); });
+bindSelect('iCam', 'cam', false, () => { if (running) { stop(); start(); } });
+bindCheck('iSoundOn', 'soundOn'); bindCheck('iVib', 'vib'); bindCheck('iClose', 'closeChime'); bindCheck('iAuto', 'autoStart');
+updateThr(); renderLog(); draw();
+
+/* 소리 잠금 풀기: 일반 브라우저는 화면을 한 번 터치해야 소리를 낼 수 있음 */
+function unlockAudio() { audio(); setTimeout(() => $('unlock').classList.toggle('on', !audioOk() && S.soundOn), 300); }
+document.addEventListener('pointerdown', unlockAudio, true);
+$('unlock').addEventListener('click', () => { unlockAudio(); hint('알람 소리가 켜졌습니다.'); });
+setInterval(() => $('unlock').classList.toggle('on', running && S.soundOn && !audioOk()), 1000);
+
+if (S.autoStart) start();
+</script>
+</body>
+</html>

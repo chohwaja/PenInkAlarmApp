@@ -4,12 +4,14 @@ plugins {
 
 // 최신 화면을 받아 올 주소: GitHub 에서 빌드할 때 저장소 주소로 자동 결정
 //   예) https://아이디.github.io/PenInkAlarmApp/pen_ink_alarm.html
+//   방문 열림 알람은 door_alarm.html
 def repo = System.getenv("GITHUB_REPOSITORY") ?: ""
-def webUrl = ""
+def pagesBase = ""
 if (repo.contains("/")) {
     def parts = repo.split("/")
-    webUrl = "https://${parts[0].toLowerCase()}.github.io/${parts[1]}/pen_ink_alarm.html"
+    pagesBase = "https://${parts[0].toLowerCase()}.github.io/${parts[1]}/"
 }
+def pageUrl = { String name -> pagesBase ? "${pagesBase}${name}" : "" }
 
 android {
     namespace 'com.penink.alarm'
@@ -25,7 +27,27 @@ android {
         targetSdk 34
         versionCode 2
         versionName "1.1"
-        buildConfigField "String", "WEB_URL", "\"${webUrl}\""
+    }
+
+    // 한 저장소에서 앱 두 개를 만듭니다 (서로 따로 설치됨)
+    //   penink : 펜 잉크 알람   (화면: app/src/main/assets/index.html)
+    //   door   : 방문 열림 알람 (화면: app/src/door/assets/index.html)
+    flavorDimensions = ["app"]
+    productFlavors {
+        penink {
+            dimension "app"
+            applicationId "com.penink.alarm"
+            resValue "string", "app_name", "펜 잉크 알람"
+            buildConfigField "String", "WEB_URL", "\"${pageUrl('pen_ink_alarm.html')}\""
+        }
+        door {
+            dimension "app"
+            applicationId "com.penink.dooralarm"
+            versionCode 1
+            versionName "1.0"
+            resValue "string", "app_name", "방문 열림 알람"
+            buildConfigField "String", "WEB_URL", "\"${pageUrl('door_alarm.html')}\""
+        }
     }
 
     // 고정된 서명 키: 새 버전 apk 를 덮어서 설치(업데이트)할 수 있게 함
