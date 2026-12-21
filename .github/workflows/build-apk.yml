@@ -22,26 +22,40 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Use latest web page (pen_ink_alarm.html -> app assets)
-        run: cp pen_ink_alarm.html app/src/main/assets/index.html
+      - name: Use latest web pages (html -> app assets)
+        run: |
+          cp pen_ink_alarm.html app/src/main/assets/index.html
+          mkdir -p app/src/door/assets
+          cp door_alarm.html app/src/door/assets/index.html
 
       - name: Build APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk PenInkAlarm.apk
+        run: |
+          cp app/build/outputs/apk/penink/debug/app-penink-debug.apk PenInkAlarm.apk
+          cp app/build/outputs/apk/door/debug/app-door-debug.apk DoorAlarm.apk
 
       - name: Upload (Actions artifact)
         uses: actions/upload-artifact@v4
         with:
-          name: PenInkAlarm-apk
-          path: PenInkAlarm.apk
+          name: Alarm-apks
+          path: |
+            PenInkAlarm.apk
+            DoorAlarm.apk
 
+      # 내려받기 링크(Releases)는 main 브랜치에서 만든 것만 올림
       - name: Publish download link (Releases)
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: 펜 잉크 알람 APK (최신)
-          body: 휴대폰에서 아래 PenInkAlarm.apk 를 눌러 내려받아 설치하세요.
-          files: PenInkAlarm.apk
+          name: 펜 잉크 알람 · 방문 열림 알람 APK (최신)
+          body: |
+            휴대폰에서 아래 파일을 눌러 내려받아 설치하세요.
+            - PenInkAlarm.apk : 펜 잉크 알람
+            - DoorAlarm.apk : 방문 열림 알람
+          files: |
+            PenInkAlarm.apk
+            DoorAlarm.apk
           make_latest: true
